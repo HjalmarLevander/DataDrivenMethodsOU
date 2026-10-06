@@ -1,0 +1,166 @@
+"""Command line entry point:  python -m ouspread <command>
+
+Commands
+--------
+    simulate    run the synthetic study (the main thing)
+    scenarios   list available scenarios
+    models      list registered models
+    check       run the data-validation battery on a CSV
+
+Results are written to results/<timestamp>_<label>/ with the full config, so a
+run can be reproduced from its own output directory. Do not report a number
+that does not have such a directory behind it.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+RESULTS_DIR = REPO_ROOT / "results"
+
+
+def _cmd_simulate(args: argparse.Namespace) -> int:
+    from .backtest.engine import BacktestConfig
+    from .rules import BertramPointRule, BertramPosteriorRule, ZScoreRule
+    from .simulate.study import StudyConfig, aggregate, run_study
+
+    rules = {
+        "zscore2": ZScoreRule(entry=2.0, exit_=0.0),
+        "bertram_point": BertramPointRule(),
+        "bertram_posterior": BertramPosteriorRule(quantile=args.quantile,
+                                                  nsr_cap=args.nsr_cap),
+    }
+    cfg = StudyConfig(
+        n_steps=args.steps, n_paths=args.paths, seed=args.seed,
+        scenarios=tuple(args.scenarios), models=tuple(args.models),
+        backtest=BacktestConfig(window=args.window, refit_every=args.refit_every,
+                                cost=args.cost, n_draws=args.draws),
+    )
+
+    print(f"scenarios : {', '.join(cfg.scenarios)}")
+    print(f"models    : {', '.join(cfg.models)}")
+    print(f"rules     : {', '.join(rules)}")
+    print(f"paths     : {cfg.n_paths} x {cfg.n_steps} steps,  seed {cfg.seed}\n")
+
+    rows = run_study(cfg, rules)
+    if not rows:
+        print("no results -- are the selected models implemented?")
+        return 1
+    agg = aggregate(rows)
+
+    out = RESULTS_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{args.label}"
+    out.mkdir(parents=True, exist_ok=True)
+    _write_csv(out / "rows.csv", rows)
+    _write_csv(out / "summary.csv", agg)
+    (out / "config.json").write_text(json.dumps(
+        {"study": {k: str(v) for k, v in cfg.__dict__.items()},
+         "rules": list(rules), "argv": sys.argv}, indent=2))
+
+    _print_table(agg)
+    print(f"\nwritten to {out.relative_to(REPO_ROOT)}")
+    return 0
+
+
+def _cmd_scenarios(_: argparse.Namespace) -> int:
+    from .simulate import scenarios
+    for name in scenarios.available():
+        print(f"  {name:20s} {scenarios.get(name).description}")
+    return 0
+
+
+def _cmd_models(_: argparse.Namespace) -> int:
+    from .models.registry import available, create
+    for name in available():
+        try:
+            create(name).fit(np.zeros(3), np.random.default_rng(0))
+            status = "ready"
+        except NotImplementedError:
+            status = "STUB -- not implemented"
+        except Exception:
+            status = "ready"
+        print(f"  {name:20s} {status}")
+    return 0
+
+
+def _cmd_check(args: argparse.Namespace) -> int:
+    from .validate import run_all
+    y = np.loadtxt(args.path, delimiter=",", skiprows=1, usecols=args.column)
+    print(f"{len(y)} observations from {args.path}\n")
+    ok = True
+    for c in run_all(y):
+        mark = "PASS" if c.passed else "FAIL"
+        print(f"  [{mark}] {c.name}: {c.detail}")
+        ok &= c.passed
+    return 0 if ok else 1
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    keys: list[str] = []
+    for r in rows:
+        for k in r:
+            if k not in keys:
+                keys.append(k)
+    with path.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _print_table(agg: list[dict]) -> None:
+    cols = [("scenario", 18), ("model", 10), ("rule", 18),
+            ("sharpe", 10), ("max_dd", 10), ("n_trades", 10), ("m*_err_%", 10)]
+    header = f"  {'scenario':<18}{'model':>10}{'rule':>18}"
+    header += "".join(f"{c:>{w}}" for c, w in cols[3:])
+    print("\n" + header)
+    print("  " + "-" * (len(header) - 2))
+    for r in sorted(agg, key=lambda d: (d["scenario"], d["model"], d["rule"])):
+        line = f"  {r['scenario']:<18}{r['model']:>10}{r['rule']:>18}"
+        for key, w in zip(["sharpe", "max_drawdown", "n_trades", "m_star_pct_err"],
+                          [w for _, w in cols[3:]]):
+            v = r.get(key, float("nan"))
+            line += f"{v:>{w}.2f}" if isinstance(v, (float, int)) else f"{v:>{w}}"
+        print(line)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="ouspread", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("simulate", help="run the synthetic study")
+    s.add_argument("--scenarios", nargs="+",
+                   default=["constant", "kappa_break", "vol_jump", "random_walk"])
+    s.add_argument("--models", nargs="+", default=["mle", "mle_bc", "grid"])
+    s.add_argument("--paths", type=int, default=20)
+    s.add_argument("--steps", type=int, default=1500)
+    s.add_argument("--window", type=int, default=252)
+    s.add_argument("--refit-every", type=int, default=5)
+    s.add_argument("--cost", type=float, default=0.003, help="round-trip cost")
+    s.add_argument("--draws", type=int, default=500)
+    s.add_argument("--quantile", type=float, default=0.75)
+    s.add_argument("--nsr-cap", type=float, default=0.35)
+    s.add_argument("--seed", type=int, default=20261006)
+    s.add_argument("--label", default="study")
+    s.set_defaults(func=_cmd_simulate)
+
+    sub.add_parser("scenarios", help="list scenarios").set_defaults(func=_cmd_scenarios)
+    sub.add_parser("models", help="list models").set_defaults(func=_cmd_models)
+
+    c = sub.add_parser("check", help="run data validation on a CSV")
+    c.add_argument("path")
+    c.add_argument("--column", type=int, default=1)
+    c.set_defaults(func=_cmd_check)
+
+    args = p.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

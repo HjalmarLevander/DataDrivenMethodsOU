@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Data is pulled, not committed. data/pull.py must regenerate everything here.
+data/raw/
+data/processed/
+data/cache/
+
+# Result directories are committed SELECTIVELY: keep the ones a paper figure
+# cites, ignore exploratory runs. See results/README.md.
+results/*/
+!results/README.md
+
+# Large binaries do not belong in git history.
+*.pkl
+*.parquet
+*.npz
