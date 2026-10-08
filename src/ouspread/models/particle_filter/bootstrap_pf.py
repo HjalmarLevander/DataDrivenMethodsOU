@@ -1,51 +1,11 @@
-"""Sequential Monte Carlo for time-varying OU parameters  --  OWNER: <unassigned>
+"""Bootstrap particle filter over (log kappa, log s) as random walks.
 
-STATUS: stub. Implement `BootstrapParticleFilter.reset` and `.step`.
+Rolling windows assume the parameters are constant over the window: short ones
+are noisy, long ones are stale, and neither is right when the parameters move.
+This filter lets them drift instead, so it can adapt without a window at all.
 
-Why this exists
----------------
-Every window-based estimator in this repo assumes kappa and s are constant over
-the window. A rolling window is a crude fix: short windows are noisy, long
-windows are stale, and there is no setting that is right when the parameters
-break. A particle filter instead puts a random walk on the parameters
-
-    log kappa_t = log kappa_{t-1} + eta_t,   eta_t ~ N(0, sig_a^2)
-    log s_t     = log s_{t-1}     + nu_t,    nu_t  ~ N(0, sig_b^2)
-
-and filters them, so it can in principle adapt faster than any fixed window.
-
-The honest question this sub-project answers: does it actually beat a rolling
-window, and on which scenarios? A filter that only wins on the regime-break
-scenario it was tuned for has not earned its place.
-
-Suggested design
-----------------
-Bootstrap filter over particles (log kappa, log s). Propagate by the random
-walk, weight by the exact AR(1) transition density of the new observation,
-resample systematically when ESS < N/2 (systematic beats multinomial here --
-lower variance for the same cost). Start with N = 2000.
-
-Note `sig_a` and `sig_b` are tuning parameters that set how fast the filter
-forgets. They must be chosen on the validation period, never on the holdout,
-and the sensitivity to them must be reported -- they are the filter's equivalent
-of a window length and deserve the same scrutiny.
-
-Acceptance checklist (tests/test_particle_filter.py)
------------------------------------------------------
-1. Constant-parameter scenario: no worse than a 252-day rolling window. If the
-   filter loses where the window is correctly specified, the forgetting rate is
-   too fast.
-2. Regime-break and drift scenarios: strictly better, and report how many days
-   it takes to re-converge after a break.
-3. Degeneracy: log ESS over time; a filter that collapses to a handful of
-   particles is not giving a posterior whatever it prints.
-4. Metric to report, per scenario: mean |log s_hat - log s_true|,
-   mean |log kappa_hat - log kappa_true|, and mean % error in m*(s_hat) -- the
-   last one is what actually hits the trading rule.
-5. Seed stability: rerun with >= 20 seeds and report MC standard errors.
-
-A compare-against-rolling-windows harness lives in experiments/; see
-experiments/README.md.
+sig_a / sig_b set how fast it forgets -- the filter's version of a window
+length, and tuned on validation only.
 """
 from __future__ import annotations
 
@@ -56,28 +16,55 @@ from ..registry import register
 
 
 class BootstrapParticleFilter(SequentialEstimator):
-    """Bootstrap SMC over (log kappa, log s) random walks. NOT IMPLEMENTED."""
-
     name = "pf"
 
-    def __init__(self, n_draws: int = 1000, seed: int | None = None,
-                 n_particles: int = 2000, sig_a: float = 0.02,
-                 sig_b: float = 0.015, ess_frac: float = 0.5) -> None:
+    def __init__(self, n_draws=1000, seed=None, n_particles=2000,
+                 sig_a=0.02, sig_b=0.015, ess_frac=0.5):
         super().__init__(n_draws=n_draws, seed=seed)
-        self.n_particles = n_particles
-        self.sig_a = sig_a      # innovation sd of log kappa
-        self.sig_b = sig_b      # innovation sd of log s
-        self.ess_frac = ess_frac
-        self._diag: dict = {}
+        self.n_particles, self.sig_a, self.sig_b = n_particles, sig_a, sig_b
+        self.ess_frac, self._s0, self._ess = ess_frac, 0.02, []
 
-    def reset(self, rng: np.random.Generator) -> None:
-        raise NotImplementedError("BootstrapParticleFilter.reset: see module docstring")
+    def reset(self, rng):
+        n = self.n_particles
+        self._rng = rng
+        self.a = rng.normal(np.log(0.035), 1.0, n)      # log kappa
+        self.b = rng.normal(np.log(self._s0), 0.7, n)   # log s
+        self.lw = np.full(n, -np.log(n))   # log weights: underflow-safe
+        self._ess = []
 
-    def step(self, y_t: float, y_prev: float) -> Posterior:
-        raise NotImplementedError("BootstrapParticleFilter.step: see module docstring")
+    def step(self, y_t, y_prev):
+        n = self.n_particles
+        self.a += self.sig_a * self._rng.standard_normal(n)
+        self.b += self.sig_b * self._rng.standard_normal(n)
+        phi = np.exp(-np.exp(self.a))
+        sd = np.exp(self.b) * np.sqrt(1 - phi**2)
+        self.lw += -0.5 * ((y_t - phi * y_prev) / sd)**2 - np.log(sd)
+        self.lw -= self.lw.max()
 
-    def diagnostics(self) -> dict:
-        return dict(self._diag)
+        ess = 1.0 / np.sum(self.w**2)
+        self._ess.append(ess)
+        if ess < self.ess_frac * n:
+            i = self._rng.choice(n, n, p=self.w)
+            self.a, self.b = self.a[i], self.b[i]
+            self.lw = np.full(n, -np.log(n))
+        return self._posterior()
+
+    @property
+    def w(self):
+        w = np.exp(self.lw - self.lw.max())
+        return w / w.sum()
+
+    def _posterior(self):
+        i = self._rng.choice(self.n_particles, self.n_draws, p=self.w)
+        return Posterior(kappa=np.exp(self.a[i]), s=np.exp(self.b[i]))
+
+    def fit(self, y, rng):
+        self._s0 = max(float(np.std(y)), 1e-6)   # scale the prior to the data
+        return super().fit(np.asarray(y, float), rng)
+
+    def diagnostics(self):
+        e = np.array(self._ess) if self._ess else np.array([np.nan])
+        return {"mean_ess": float(np.nanmean(e)), "min_ess": float(np.nanmin(e))}
 
 
 register("pf", BootstrapParticleFilter)
