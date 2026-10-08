@@ -6,12 +6,14 @@ traded. Treat a failure here as a correctness emergency, not a style issue.
 import numpy as np
 import pytest
 
-from ouspread.backtest.engine import BacktestConfig, run_backtest
+from ouspread.backtest import BacktestConfig, run_backtest
 from ouspread.backtest.metrics import max_drawdown, sharpe, trade_durations
 from ouspread.backtest.stats import ledoit_wolf_sharpe_test
+from ouspread.core.bertram import m_star, rate
 from ouspread.core.ou import kappa_from_half_life, simulate_ou
+from ouspread.models.base import Estimator, point_posterior
 from ouspread.models.registry import create
-from ouspread.rules import BertramPointRule, ZScoreRule
+from ouspread.rules import BertramRule, Decision, Rule, ZScoreRule
 
 
 @pytest.fixture
@@ -35,7 +37,7 @@ def test_future_data_cannot_change_the_past(path):
     is reading forward.
     """
     cfg = BacktestConfig(window=252, refit_every=10, cost=0.003, n_draws=100)
-    rule = BertramPointRule()
+    rule = BertramRule()
 
     a = run_backtest(path, create("mle"), rule, cfg, np.random.default_rng(0))
 
@@ -59,14 +61,38 @@ def test_costs_are_actually_charged(path):
     assert dear.pnl.sum() < cheap.pnl.sum()
 
 
-def test_reversal_costs_double_an_entry(path):
-    """Moving -1 -> +1 crosses two units of spread and must cost twice as much."""
-    cfg = BacktestConfig(cost=0.004, n_draws=50)
-    res = run_backtest(path, create("mle"), ZScoreRule(entry=0.5, exit_=0.5), cfg,
-                       np.random.default_rng(0))
-    charged = res.costs[res.costs > 0]
-    if charged.size:
-        assert np.all(charged <= cfg.cost + 1e-12)
+class Script(Rule):
+    """Plays a fixed list of targets, one per day, to test the engine's mechanics exactly."""
+    name = "script"
+    def __init__(self, targets): self.targets, self.i = targets, -1
+    def decide(self, x, post, c, position):
+        self.i += 1
+        return Decision(self.targets[min(self.i, len(self.targets) - 1)], 0.0, "script")
+
+
+def test_orders_fill_one_day_later_and_costs_scale_with_size(path):
+    """Entry costs c/2, a reversal costs c, and nothing fills on the day it is decided."""
+    cfg = BacktestConfig(window=252, cost=0.004, n_draws=10)
+    r = run_backtest(path, create("mle"), Script([1, 1, -1, -1, 0]), cfg, np.random.default_rng(0))
+    assert list(r.position[:6]) == [0, 1, 1, -1, -1, 0]
+    assert list(np.round(r.costs[:6], 6)) == [0, 0.002, 0, 0.004, 0, 0.002]
+
+
+def test_oracle_earns_the_theoretical_rate():
+    """With the true parameters the engine + rule must earn about what Bertram's formula says.
+
+    core.bertram.rate is the long-only cycle a->m->a; this rule trades both directions, so ~2x it. The
+    first engine failed this badly (4x too many trades, stale position); this is the test that catches it.
+    """
+    k, s, c = kappa_from_half_life(20.0), 0.02, 0.003
+
+    class Oracle(Estimator):
+        def fit(self, y, rng): return point_posterior(k, s)
+
+    y = simulate_ou(40_000, k, s, np.random.default_rng(0))
+    r = run_backtest(y, Oracle(), BertramRule(), BacktestConfig(window=2000, refit_every=1000, cost=c), np.random.default_rng(0))
+    assert 1.6 < r.pnl.mean() / rate(float(m_star(s, c)), k, s, c) < 2.1
+    assert np.median(np.diff(np.flatnonzero(np.diff(r.position) != 0))) > 20      # no flicker
 
 
 def test_window_too_short_is_rejected():
@@ -102,3 +128,14 @@ class TestStats:
         good = rng.normal(0.002, 0.01, 2000)
         bad = rng.normal(0.0, 0.01, 2000)
         assert ledoit_wolf_sharpe_test(good, bad)["p_value"] < 0.05
+
+
+def test_gate_vetoes_opening_but_never_traps_a_position():
+    post, c = point_posterior(kappa_from_half_life(20.0), 0.02), 0.003
+    m = float(m_star(0.02, c))
+    shut, rule = (lambda p, c: False), None
+    rule = BertramRule(gate=shut, name="g")
+    assert rule.decide(-1.1 * m, post, c, 0).target == 0            # flat, signal to buy, gate shut: stay flat
+    assert rule.decide(0.0, post, c, +1).target == +1               # holding in between: gate is not consulted
+    assert rule.decide(1.1 * m, post, c, +1).target == 0            # reversal point: close the old leg, do not open the new
+    assert BertramRule().decide(1.1 * m, post, c, +1).target == -1  # ungated: reverse

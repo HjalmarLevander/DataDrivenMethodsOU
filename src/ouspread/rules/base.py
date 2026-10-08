@@ -1,19 +1,13 @@
 """Trading rules: posterior in, target position out.
 
-A Rule maps (current spread, Posterior, cost) to a desired position in
-{-1, 0, +1}. Separating this from the estimator is what makes the central
-comparison fair: hold the rule fixed and swap the estimator, or hold the
-estimator fixed and swap the rule, and you know which one caused the change.
-
-Every rule must be causal -- it sees the spread at time t and a posterior fitted
-on data up to t, and the engine executes at t+1.
+A Rule maps (centred spread, Posterior, cost, position) to a target in {-1, 0, +1}. Keeping this apart
+from the estimator is what makes comparisons fair: hold the rule fixed and swap the estimator, or the
+reverse, and you know which one moved the result. Rules must be causal; the engine fills at a later close.
 """
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-
-import numpy as np
 
 from ..models.base import Posterior
 
@@ -22,28 +16,14 @@ __all__ = ["Decision", "Rule"]
 
 @dataclass(frozen=True)
 class Decision:
-    """What the rule wants, plus why -- the `why` is what gets diagnosed later."""
-
-    target: int               # -1 short spread, 0 flat, +1 long spread
-    entry_threshold: float    # the band actually used, in spread units
-    reason: str = ""          # e.g. "nsr_gate", "inside_band", "entry"
-    extras: dict | None = None
+    target: int               # -1 short the spread, 0 flat, +1 long
+    entry_threshold: float    # the band in force, in spread units
+    reason: str = ""
 
 
 class Rule(ABC):
-    """Base class for trading rules."""
-
     name: str = "unnamed"
 
     @abstractmethod
-    def decide(self, x: float, post: Posterior, c: float,
-               position: int) -> Decision:
-        """Target position given spread `x`, posterior `post`, round-trip cost `c`.
-
-        `position` is the position currently held, because these are band-
-        switching rules with hysteresis: the exit band is not the entry band,
-        so the decision depends on whether you are already in a trade.
-        """
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}(name={self.name!r})"
+    def decide(self, x: float, post: Posterior, c: float, position: int) -> Decision:
+        """`position` is what the book will hold once pending orders fill (rules have hysteresis)."""

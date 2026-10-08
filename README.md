@@ -96,9 +96,9 @@ Two things to know before you start:
 
 ## Status
 
-Working: `core/`, `simulate/`, `models/mle/`, `models/mcmc/grid.py`, `rules/`,
-`backtest/`, `validate/`.
+Working: `core/`, `simulate/`, `rules/`, `backtest/`, `validate/`, and the models `mle/`, `mcmc/grid.py` (exact
+2-parameter posterior), `kalman/` (EM point estimate and `grid.py`, the noise-aware 3-parameter posterior),
+`particle_filter/`.
 
-Stubs awaiting an owner: `models/mcmc/metropolis.py`,
-`models/particle_filter/`, `models/kalman/`, `data/pull.py`. Each carries a
-module docstring with the design and an acceptance checklist — start there.
+Stubs awaiting an owner: `models/mcmc/metropolis.py` (validate it against the exact grids), `data/pull.py`.
+Each carries a design and acceptance checklist in its docstring. Findings so far: `mission/DECISIONS.md`.

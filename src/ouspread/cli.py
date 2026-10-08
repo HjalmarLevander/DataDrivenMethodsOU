@@ -28,14 +28,13 @@ RESULTS_DIR = REPO_ROOT / "results"
 
 def _cmd_simulate(args: argparse.Namespace) -> int:
     from .backtest.engine import BacktestConfig
-    from .rules import BertramPointRule, BertramPosteriorRule, ZScoreRule
+    from .rules import BertramRule, ZScoreRule, gate
     from .simulate.study import StudyConfig, aggregate, run_study
 
     rules = {
         "zscore2": ZScoreRule(entry=2.0, exit_=0.0),
-        "bertram_point": BertramPointRule(),
-        "bertram_posterior": BertramPosteriorRule(quantile=args.quantile,
-                                                  nsr_cap=args.nsr_cap),
+        "bertram": BertramRule(),
+        "bertram_nsr": BertramRule(quantile=args.quantile, gate=gate("nsr", -args.nsr_cap), name="nsr"),
     }
     cfg = StudyConfig(
         n_steps=args.steps, n_paths=args.paths, seed=args.seed,
@@ -79,7 +78,7 @@ def _cmd_models(_: argparse.Namespace) -> int:
     from .models.registry import available, create
     for name in available():
         try:
-            create(name).fit(np.zeros(3), np.random.default_rng(0))
+            create(name, n_draws=50).fit(np.random.default_rng(0).normal(size=40), np.random.default_rng(0))
             status = "ready"
         except NotImplementedError:
             status = "STUB -- not implemented"

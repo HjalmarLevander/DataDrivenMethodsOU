@@ -1,22 +1,14 @@
-"""Walk-forward backtest engine.
+"""Walk-forward backtest engine -- the project's no-look-ahead guarantee.
 
-This module is the project's no-look-ahead guarantee. Every result in the paper
-should come through here rather than through a bespoke loop in someone's
-notebook, because the rules below are easy to get wrong individually and
-impossible to audit if they are reimplemented five times.
+Every result should come through `run_backtest`: these rules are easy to get wrong and impossible to
+audit if reimplemented in five notebooks.
 
-What it enforces
-----------------
-1. The estimator at date t sees ONLY y[t-window : t]. Never y[t] itself.
-2. The spread is centred with a trailing mean from the same window. In-sample
-   demeaning is the single most common source of fake mean reversion -- it makes
-   a pure random walk show a half-life of a few tens of days.
-3. Decisions made at t execute at t+1 (`lag`), at the next close.
-4. Costs are charged on every change of position, proportional to the size of
-   the change, so a reversal costs twice an entry.
-5. Refits happen every `refit_every` days, not every day, and the posterior is
-   carried forward in between -- matching what is computationally realistic and
-   avoiding a silent advantage for cheap estimators.
+1. The estimator on day t sees only y[t-window:t], never y[t]; the centre is that window's trailing mean.
+2. A decision made on day t's close fills at day t+lag's close (lag >= 1; lag 0 would be look-ahead).
+3. The rule is told the position it will hold once pending orders fill. A stale position makes rules
+   flicker and churn (the first version of this engine did, ~5x too many trades).
+4. Costs are charged on the size of every position change: entry or exit c/2, a reversal c.
+5. The posterior is refit every `refit_every` days and carried forward in between.
 """
 from __future__ import annotations
 
@@ -24,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..models.base import Estimator, Posterior
+from ..models.base import Estimator
 from ..rules.base import Rule
 
 __all__ = ["BacktestConfig", "BacktestResult", "run_backtest"]
@@ -41,25 +33,19 @@ class BacktestConfig:
 
     def __post_init__(self) -> None:
         if self.lag < 1:
-            raise ValueError(
-                "lag must be >= 1: decisions are made on the close and can only "
-                "be executed at the next close. lag=0 is look-ahead."
-            )
+            raise ValueError("lag must be >= 1: a decision on the close can only fill at a later close; lag=0 is look-ahead")
         if self.window < 30:
             raise ValueError("window < 30 days: AR(1) estimates are not usable")
 
 
 @dataclass
 class BacktestResult:
-    """Per-day record of everything needed for diagnostics, not just a PnL curve."""
-
-    pnl: np.ndarray                  # per-day net PnL in spread units
-    position: np.ndarray             # position held each day
-    threshold: np.ndarray            # entry band in force each day
-    nsr: np.ndarray                  # NSR each day (nan where undefined)
-    reason: list[str]                # why the rule did what it did
-    costs: np.ndarray                # cost charged each day
-    dates: np.ndarray                # integer indices into the input series
+    pnl: np.ndarray          # per-day net PnL in spread units
+    position: np.ndarray     # position held at each close
+    threshold: np.ndarray    # entry band in force each day
+    reason: list[str]        # what the rule did and why ("switch", "hold", "<gate>_gate", ...)
+    costs: np.ndarray
+    dates: np.ndarray        # indices into the input series
     meta: dict = field(default_factory=dict)
 
     @property
@@ -73,71 +59,33 @@ class BacktestResult:
 
 def run_backtest(y: np.ndarray, estimator: Estimator, rule: Rule,
                  config: BacktestConfig, rng: np.random.Generator) -> BacktestResult:
-    """Walk forward through `y`, refitting and trading. Returns a BacktestResult.
-
-    `y` is the raw (uncentred) spread level. Centring happens inside, from the
-    trailing window only.
-    """
+    """Walk forward through the raw spread level `y`, refitting and trading."""
     y = np.asarray(y, float)
-    n = y.size
-    start = config.window + config.warmup
+    n, start = y.size, config.window + config.warmup
     if start + config.lag >= n:
         raise ValueError(f"series of length {n} too short for window {config.window}")
 
-    pnl = np.zeros(n)
-    costs = np.zeros(n)
-    pos = np.zeros(n, dtype=int)
-    thr = np.full(n, np.nan)
-    nsr = np.full(n, np.nan)
-    reasons: list[str] = [""] * n
-
-    post: Posterior | None = None
-    current = 0
-    pending: int | None = None   # decision waiting to be executed
-    exec_queue: list[tuple[int, int]] = []
-
+    pos, costs, thr = np.zeros(n, int), np.zeros(n), np.full(n, np.nan)
+    reason, queue, current, post = [""] * n, {}, 0, None       # queue: fill day -> target position
     for t in range(start, n):
-        window = y[t - config.window:t]        # strictly before t
-        centre = float(window.mean())          # trailing mean, no look-ahead
+        target = queue.pop(t, current)                          # orders from `lag` days ago fill at today's close
+        if target != current:
+            costs[t] = config.cost * abs(target - current) / 2
+            current = target
+        pos[t] = current
 
+        window = y[t - config.window:t]                         # strictly before t
+        centre = window.mean()
         if post is None or (t - start) % config.refit_every == 0:
             post = estimator.fit(window - centre, rng)
+        pending = queue[max(queue)] if queue else current       # position once every pending order fills
+        d = rule.decide(y[t] - centre, post, config.cost, pending)
+        queue[t + config.lag] = d.target
+        thr[t], reason[t] = d.entry_threshold, d.reason
 
-        x = y[t] - centre                      # today's centred spread
-        decision = rule.decide(x, post, config.cost, current)
-        thr[t] = decision.entry_threshold
-        reasons[t] = decision.reason
-        if decision.extras and "nsr" in decision.extras:
-            nsr[t] = decision.extras["nsr"]
-
-        # Queue the decision for execution `lag` days from now.
-        exec_queue.append((t + config.lag, decision.target))
-
-        # Execute anything due today.
-        due = [tgt for (when, tgt) in exec_queue if when == t]
-        if due:
-            target = due[-1]
-            exec_queue = [(w, g) for (w, g) in exec_queue if w > t]
-            if target != current:
-                # Cost is proportional to the size of the position change: a
-                # reversal (-1 -> +1) moves 2 units and costs twice an entry.
-                turn = abs(target - current) / 2.0
-                costs[t] = turn * config.cost
-                current = target
-
-        pos[t] = current
-        # PnL accrues to the position held coming into today's move.
-        if t > start:
-            pnl[t] = pos[t - 1] * (y[t] - y[t - 1]) - costs[t]
-        else:
-            pnl[t] = -costs[t]
-
-    return BacktestResult(
-        pnl=pnl[start:], position=pos[start:], threshold=thr[start:],
-        nsr=nsr[start:], reason=reasons[start:], costs=costs[start:],
-        dates=np.arange(start, n),
-        meta={
-            "estimator": estimator.name, "rule": rule.name,
-            "config": config.__dict__, "diagnostics": estimator.diagnostics(),
-        },
-    )
+    pnl = np.zeros(n)
+    pnl[1:] = pos[:-1] * np.diff(y) - costs[1:]                 # a position fills at close t, earns from t+1
+    s = slice(start, n)
+    return BacktestResult(pnl[s], pos[s], thr[s], reason[start:], costs[s], np.arange(start, n),
+                          {"estimator": estimator.name, "rule": rule.name,
+                           "config": config.__dict__, "diagnostics": estimator.diagnostics()})

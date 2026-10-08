@@ -38,7 +38,7 @@ genuinely untouched period or state plainly that the holdout is compromised.
 
 ## Open questions, roughly by expected value
 
-1. **Does uncertainty change the decision at all?** The payoff surface around
+1. **Does uncertainty change the decision at all?** (Partly answered 2026-10-08: not for the threshold, and a rate gate does not pay on stationary or random-walk spreads; see `DECISIONS.md`.) The payoff surface around
    `m*` is flat, so a better threshold estimate may be worth very little even
    when it is genuinely better. Measure the *sensitivity* of the rate to
    threshold error before investing in better estimation. If the surface is
@@ -61,6 +61,12 @@ genuinely untouched period or state plainly that the holdout is compromised.
    statistical equity pairs. Exchange-listed crack contracts (GZ, HOB, RBB, ARE)
    trade as single instruments, which removes multi-leg execution cost — untested
    and cheap to check.
+
+6. **Does gating pay against a spread that breaks down?** Added 2026-10-08. A random walk can only lose its costs, so a
+   gate has almost nothing to save there (`DECISIONS.md`, step 2). Add a scenario where the relationship ends and the spread
+   trends, and measure detection delay against loss. This is also the one place a time-varying-kappa filter (the particle
+   filter, pointed at kappa instead of s) could earn its place.
+7. **How much does the centre cost, and what fixes it?** Centre error is 0.5-1.2x the band and costs ~13% of the return.
 
 ## Scope discipline
 

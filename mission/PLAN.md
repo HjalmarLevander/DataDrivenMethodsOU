@@ -70,8 +70,8 @@ One owner per `models/` sub-folder, so two people never edit the same file.
 | Area | Owner |
 |---|---|
 | `models/mcmc/metropolis.py` | _unassigned_ |
-| `models/particle_filter/` | _unassigned_ |
-| `models/kalman/` | _unassigned_ |
+| `models/particle_filter/` | done (bootstrap PF); extend only if gating results ask for it |
+| `models/kalman/` | done (EM, and the noise-aware grid posterior `grid.py`) |
 | `data/` + `validate/` | _unassigned_ |
 | `core/`, `backtest/` | shared, change by PR only |
 
