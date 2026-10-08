@@ -14,6 +14,7 @@ def _rate(p, c):
 STATS = {
     "rate_q20": lambda p, c: np.quantile(_rate(p, c), 0.2),   # lower credible bound on the net rate
     "rate_mean": lambda p, c: _rate(p, c).mean(),             # the same, ignoring the uncertainty
+    "kappa_q20": lambda p, c: np.quantile(p.kappa, 0.2),      # scale-free: how fast the spread reverts, lower credible bound
     "nsr": lambda p, c: -p.nsr(c),                            # the proposal's gate: Std(m*)/Mean(m*)
     "vol": lambda p, c: -p.s.mean(),                          # control: just trade less when volatile
 }

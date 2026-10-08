@@ -31,10 +31,10 @@ Each rung adds exactly one thing, so any difference is attributable:
 | 0 | z = 2, fixed | the literature benchmark |
 | 1 | z = 2, rolling `s` | time-varying scale |
 | 2 | Bertram, point estimate | cost awareness |
-| 3 | Bertram, posterior mean | a posterior, used only for its mean |
-| 4 | Bertram, quantile entry | the shape of `p(m*)` |
-| 5 | Bertram, quantile + NSR gate | refusing to trade under uncertainty |
-| C | **volatility-filter control** | **matched trade count, no uncertainty** |
+| 3 | Bertram, NSR(m*) gate | the proposal's gate; dominated in simulation |
+| 4 | Bertram, kappa-posterior gate that also closes legs | the reframed contribution: hold only what is credibly mean-reverting |
+| 5 | rung 4 with the posterior mean in place of the lower quantile | does the posterior's spread matter, or only its mean? |
+| C | **volatility gate, same leniency and exits** | **spreads of different sizes, or it has a free lunch** |
 
 Rung **C is not optional.** A rule that trades less usually shows a better
 Sharpe and smaller drawdown for reasons having nothing to do with uncertainty.

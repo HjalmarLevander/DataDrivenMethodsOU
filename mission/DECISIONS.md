@@ -176,3 +176,83 @@ the sd of that mean is 0.32 / 0.44 / 0.59 / 0.73 s for half-lives of 10 / 20 / 4
 (0.62 s at 30bp). An oracle that knows kappa and s exactly earns 0.80 of the theoretical rate at a 252-day centre window
 and 0.93 at 4000 days, so centre error costs ~13% of the return, about 8x what a typical 1.5x error in s costs (1.6%).
 Not tested against any fix (longer centre window, a Kalman level, a seasonal anchor).
+
+## 2026-10-08 — Breakdown: an entry gate recovers about a fifth of the loss, and the volatility control does as well
+
+The random-walk null could only lose its costs, so `gate_test.py` was extended with a scenario where a gate has something
+to save: OU for 500 days, then reversion ends and the spread drifts (`breakdown_mild/breakdown/breakdown_hard`: ~2.5 / 5 /
+10 s a year, same daily volatility). Thresholds are still pooled over the original four scenarios, so the gates have
+never seen a breakdown. The earlier four-scenario cells reproduced exactly (deterministic seeds). Ungated PnL, % of
+notional, before / after the break: +9.0 / -5.2, -12.9, -35.2 (a random walk after the midpoint: about 0).
+
+Entry gates, change in PnL vs no gate (z), `kgrid`, 50% pass:
+
+| gate | mild | base | hard | shut before the break | days to shut |
+|---|---|---|---|---|---|
+| rate, lower 20% | -1.2 (-0.9) | +2.2 (+1.5) | +5.7 (+1.9) | 18% | 57-82 |
+| NSR(m*) | -1.1 (-0.6) | +2.0 (+1.2) | +2.3 (+1.3) | 42% | 12 |
+| volatility (control) | -0.9 (-0.5) | +3.0 (+1.7) | +7.2 (+2.1) | 38% | 22-27 |
+
+* **They recover 17-21% of the post-break loss** (rate gate: +2.7 of 12.9 base, +6.2 of 35.2 hard), and nothing at the mild
+  drift. A rate gate pays only if more than 55% (base) or 32% (hard) of the candidate spreads break down.
+* **Detection trade-off.** The posterior-rate gate is slow (it needs ~60-80 days of drifted data in a 252-day window) but
+  quiet (it costs only 0.5% before the break); the volatility and NSR gates are fast but shut 38-42% of the time on
+  healthy spreads (they cost ~2% before the break). The volatility control nets more than the rate gate and cuts drawdown
+  more (-4.9 / -8.2 vs -1.8 / -5.3 points). The differences between gates are within noise (24 paths, z ~ 1.5-2), so the
+  honest reading is "no evidence the posterior gate beats a matched volatility filter", not "it loses".
+* **Why so little is saved.** After the break the strategy is in the market every day, so most of the loss is out of an
+  entry gate's reach: the leg already open at the break accounts for 33% (base) / 28% (hard) of the post-break loss, and
+  1-3 legs opened later (some before the gate notices) account for the rest.
+
+## 2026-10-08 — Letting the gate close open legs is what pays, and the best gate is a scale-free kappa gate
+
+`experiments/hjalmar/exit_test.py`. The gate may now CLOSE an open leg (`BertramRule(close=True)`). Four statistics, each
+shut when its pooled-validation percentile is crossed ("pass share" = fraction of pooled windows it lets through; 0.9 shuts
+the worst 10%): lower-20% net rate, lower-20% kappa (scale-free), NSR(m*), window volatility; plus a plain 3 s stop. Two
+universes: every spread s = 2% (`results/20261008_exit_test`) and spread size ~ lognormal(sigma 0.5), run with
+`SIZE_SIGMA=0.5` (`..._size0.5`). 24 fresh paths per scenario, paired z, `kgrid`.
+
+Change in PnL vs no gate, % of notional (z), random sizes, pass share 0.9:
+
+| gate | constant | kappa break | obs. noise | random walk | mild | base | hard |
+|---|---|---|---|---|---|---|---|
+| kappa, lower 20% | 0.0 | -0.6 (-2.0) | 0.0 | -2.7 (-1.6) | +4.5 (+2.7) | +12.8 (+3.5) | +33.8 (+5.3) |
+| volatility | -3.0 (-1.6) | -1.3 (-1.5) | 0.0 | -2.6 (-1.0) | +5.2 (+1.6) | +12.6 (+2.9) | +33.8 (+4.6) |
+| net rate, lower 20% | -0.7 (-1.5) | -1.9 (-3.3) | -0.3 (-1.0) | -0.9 (-1.6) | -0.3 (-0.6) | +2.6 (+1.9) | +12.3 (+4.9) |
+| NSR(m*) | -1.4 (-1.6) | -2.0 (-2.8) | 0.0 | -2.3 (-1.7) | +0.1 (+0.1) | +1.7 (+1.9) | +1.9 (+2.1) |
+
+* **Closing is what pays.** Entry-only gates recovered 17-21% of the post-break loss. With exits the kappa gate recovers
+  48% / 65% / 77% of it (mild / base / hard; random sizes, ungated after-break loss 9.4 / 19.7 / 44.0), the rate gate at 0.7
+  recovers 36% / 87% / 87% and the volatility gate at 0.9 62% / 90% / 82% (all-2% universe, loss 5.2 / 12.9 / 35.2). The loss
+  before the break is untouched at these settings; what is lost is the ~60-80 days it takes to notice the drift.
+* **Calibration matters more than the statistic.** At pass share 0.5 every gate costs 7-20% on healthy spreads; at 0.9 the
+  kappa gate costs about nothing. The kappa gate's threshold in plain units is a half-life: at 0.9 it shuts a window
+  only if the posterior cannot say, with 80% confidence, that the half-life is below **~392 days**. That shuts 0% of
+  healthy-OU and noisy-OU windows, 4% of kappa-break windows (true half-life 60d) and 35% of random-walk windows.
+  The whole range 0.8-0.95 (177-601 days) works: base +15.1 / +12.8 / +10.6, hard +37.8 / +33.8 / +31.4, with kappa-break
+  costing -2.1 at 0.8 (it starts shutting half-life-60 spreads) and ~0 at 0.9+. Read as a rule: do not hold a spread you
+  cannot credibly call mean-reverting within about a year.
+* **The universe changes the controls.** With every spread at 2% the volatility gate had a free lunch (it knows the true
+  scale): it cost -0.06 on healthy OU at 0.9 and beat the rate gate on breakdowns. With random sizes it costs -3.0
+  (it shuts the big, healthy spreads) while the kappa gate costs 0.0; paired kappa-minus-volatility at 0.9: +3.0 (z +1.6)
+  on constant OU, within noise elsewhere, so volatility detects a drift as well as kappa does but costs more on
+  healthy spreads. The ABSOLUTE rate statistic is hurt by size (base +2.6 vs +12.8), so the statistic must be scale-free.
+* **NSR(m*) is dominated at every setting**, as is the claim that uncertainty in the threshold is the object that matters.
+* **The posterior's spread adds nothing over its mean.** Lower-20% rate vs posterior-mean rate (homogeneous run, all
+  settings): paired differences -1.3 to +0.9, no pattern. Not ablated for the kappa statistic.
+* **The plain stop does nothing** (-0.2 to -2.1; stop-outs 3-7% of legs). Its scale is 3x the estimated s, which inflates
+  with the drift, and the trailing centre follows the drift, so the stop recedes as the spread runs. A loss-based stop with a
+  cool-down is the real non-statistical baseline and is untested.
+* **Break-even share of spreads that must break down for the kappa gate to pay (0.9): 1% (base, hard), 4% (mild)**;
+  volatility 10% / 4% / 22%; rate 27% / 7% / never; NSR 39% / 37% / 89%.
+
+Caveats, and they are large. (1) Simulation only, one breakdown design (a persistent drift from the midpoint, 2.5-10 s a
+year, same daily volatility). (2) The pass share was chosen after seeing these test paths, so the headline numbers are
+exploratory. The next step is leniency chosen on validation paths and one run on fresh seeds. (3) 24 paths per scenario; the
+gap to the volatility gate is z about 1.6 on healthy cost. (4) Forced exits plus re-entry cost -2.7% on a random walk, which
+hysteresis would reduce. (5) The false-entry rate is still not implemented; legs closed mid-way per path is the nearest
+proxy (about 1.4-2.6 on breakdowns, about 0 on healthy spreads for the kappa gate at 0.9).
+
+Consequence for the proposal: the hypothesis that survives is "condition the decision to HOLD a spread on the posterior of its
+reversion speed kappa, with an observation-noise term, and close when it cannot be called mean-reverting". It should be stated
+against a volatility gate matched on leniency, with spreads of different sizes, and it replaces the NSR(m*) gate.

@@ -139,3 +139,14 @@ def test_gate_vetoes_opening_but_never_traps_a_position():
     assert rule.decide(0.0, post, c, +1).target == +1               # holding in between: gate is not consulted
     assert rule.decide(1.1 * m, post, c, +1).target == 0            # reversal point: close the old leg, do not open the new
     assert BertramRule().decide(1.1 * m, post, c, +1).target == -1  # ungated: reverse
+
+
+def test_close_and_stop_options():
+    post, c = point_posterior(kappa_from_half_life(20.0), 0.02), 0.003
+    m = float(m_star(0.02, c))
+    shut = BertramRule(gate=lambda p, c: False, name="g", close=True)
+    assert shut.decide(0.0, post, c, +1).target == 0               # a failed gate that may close shuts an open leg
+    stop = BertramRule(stop=3.0)
+    assert stop.decide(-3.1 * 0.02, post, c, +1).target == 0       # stopped out ...
+    assert stop.decide(-3.1 * 0.02, post, c, 0).target == 0        # ... and no entry beyond the stop
+    assert stop.decide(-2.9 * 0.02, post, c, 0).target == +1       # but an entry inside it is fine

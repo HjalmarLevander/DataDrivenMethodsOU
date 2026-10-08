@@ -132,6 +132,22 @@ def _random_walk(n, rng):
                 meta={"scenario": "random_walk", "is_null": True})
 
 
+def _breakdown(mu):
+    """Mean reversion ends at the midpoint and the spread starts to drift by `mu` per day.
+
+    The case a gate is for. A pure random walk is a martingale, so a mean-reversion trade there loses only its
+    costs; a trending spread loses MORE, and that excess is all a gate can save. Same daily volatility before and
+    after, so only the reversion and the drift change. No true kappa to score at the end, hence is_null.
+    """
+    def build(n, rng):
+        kappa, s, b = np.full(n, kappa_from_half_life(BASE_HALF_LIFE)), np.full(n, BASE_S), n // 2
+        y = simulate_ou_tv(kappa, s, rng)
+        y[b:] = y[b - 1] + np.cumsum(mu + rng.normal(0.0, BASE_S * np.sqrt(2 * kappa[0]), n - b))
+        kappa[b:], s[b:] = 1e-8, np.nan
+        return Path(y=y, kappa=kappa, s=s, meta={"scenario": "breakdown", "break_at": b, "is_null": True})
+    return build
+
+
 SCENARIOS: dict[str, Scenario] = {
     s.name: s for s in [
         Scenario("constant", "Correctly specified OU, fixed parameters", _const),
@@ -140,6 +156,9 @@ SCENARIOS: dict[str, Scenario] = {
         Scenario("vol_drift", "Stationary sd ramps up over the middle third", _vol_drift),
         Scenario("observation_noise", "Latent OU plus additive white noise", _observation_noise),
         Scenario("random_walk", "NULL: no mean reversion at all", _random_walk),
+        Scenario("breakdown_mild", "OU, then reversion ends and the spread drifts ~2.5 s a year", _breakdown(2e-4)),
+        Scenario("breakdown", "OU, then reversion ends and the spread drifts ~5 s a year", _breakdown(4e-4)),
+        Scenario("breakdown_hard", "OU, then reversion ends and the spread drifts ~10 s a year", _breakdown(8e-4)),
     ]
 }
 

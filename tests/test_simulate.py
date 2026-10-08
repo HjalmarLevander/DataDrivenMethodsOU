@@ -19,7 +19,7 @@ def test_constant_scenario_has_constant_parameters():
 
 
 def test_break_scenarios_do_not(self=None):
-    for name in ["kappa_break", "vol_jump", "vol_drift"]:
+    for name in ["kappa_break", "vol_jump", "vol_drift", "breakdown"]:
         p = scenarios.get(name)(900, np.random.default_rng(0))
         assert not p.is_stationary_params, name
 
@@ -39,3 +39,9 @@ def test_observation_noise_keeps_the_latent_path():
 def test_random_walk_is_flagged_as_the_null():
     p = scenarios.get("random_walk")(1000, np.random.default_rng(0))
     assert p.meta.get("is_null") is True
+
+
+def test_breakdown_drifts_only_after_the_midpoint():
+    p = scenarios.get("breakdown_hard")(2000, np.random.default_rng(0))
+    assert np.diff(p.y[1000:]).mean() > 0.0004 > abs(np.diff(p.y[:1000]).mean())      # drift 8e-4/day after, ~0 before
+    assert np.isnan(p.s[-1]) and p.meta["is_null"]

@@ -62,7 +62,8 @@ genuinely untouched period or state plainly that the holdout is compromised.
    trade as single instruments, which removes multi-leg execution cost — untested
    and cheap to check.
 
-6. **Does gating pay against a spread that breaks down?** Added 2026-10-08. A random walk can only lose its costs, so a
+6. **Does gating pay against a spread that breaks down?** Answered in simulation 2026-10-08: yes, if the gate may close open legs and is lenient (`DECISIONS.md`); needs a validation-chosen setting and a holdout.
+   (original question:) A random walk can only lose its costs, so a
    gate has almost nothing to save there (`DECISIONS.md`, step 2). Add a scenario where the relationship ends and the spread
    trends, and measure detection delay against loss. This is also the one place a time-varying-kappa filter (the particle
    filter, pointed at kappa instead of s) could earn its place.
