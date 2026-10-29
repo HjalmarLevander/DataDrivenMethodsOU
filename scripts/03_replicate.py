@@ -101,3 +101,72 @@ ax.axvline(float(M.m_star(s, c)), ls=":", color="k", lw=0.8, label="return-maxim
 ax.set(xlabel="m / s", ylabel="Sharpe per unit time", title=f"F4: Sharpe vs band (c = {c} s, half-life 20)")
 ax.legend(fontsize=8)
 P.save(fig, paths.REPL_F / "F4_sharpe.png")
+
+# ---- walkthrough figures: how the OU is built, the strategy on a path, theory vs simulation
+rng = np.random.default_rng(seed)
+fig, ax = P.axes(3)
+for hl in (5, 20, 60):
+    ax[0].plot(M.simulate_ou(500, np.log(2) / hl, s, rng), lw=0.8, label=f"half-life {hl}")
+ax[0].axhline(s, ls=":", c="k", lw=0.7)
+ax[0].axhline(-s, ls=":", c="k", lw=0.7)
+ax[0].set(xlabel="session", ylabel="X (units of s)", title="F0a: OU paths (dotted: +- s)")
+k20 = np.log(2) / 20
+x = M.simulate_ou(20_000, k20, s, rng)
+phi = np.exp(-k20)
+ax[1].plot(x[:-1:10], x[1::10], ".", ms=2, alpha=0.4)
+ax[1].plot([-3, 3], [-3 * phi, 3 * phi], c="r", label=f"X[t+1] = {phi:.3f} X[t] (exact step)")
+ax[1].set(xlabel="X[t]", ylabel="X[t+1]", title="F0b: one daily step is an AR(1)")
+grid = np.linspace(-4, 4, 200)
+ax[2].hist(x, bins=60, density=True, alpha=0.6, label="simulated")
+ax[2].plot(grid, np.exp(-grid ** 2 / 2) / np.sqrt(2 * np.pi), c="r", label="N(0, s^2)")
+ax[2].set(xlabel="X", title="F0c: stationary distribution")
+for a in ax:
+    a.legend(fontsize=8)
+P.save(fig, paths.REPL_F / "F0_building_the_ou.png")
+
+c = 0.1 * s
+m0 = float(M.m_star(s, c))
+x = M.simulate_ou(1500, k20, s, rng)
+pos, pnl, buys, sells = 0, np.zeros(len(x)), [], []
+for t in range(1, len(x)):
+    pnl[t] = pos * (x[t] - x[t - 1])
+    if pos <= 0 and x[t] <= -m0:
+        pnl[t] -= c / 2 if pos == 0 else c
+        pos = 1
+        buys.append(t)
+    elif pos >= 0 and x[t] >= m0:
+        pnl[t] -= c / 2 if pos == 0 else c
+        pos = -1
+        sells.append(t)
+fig, ax = P.axes(2, w=7)
+ax[0].plot(x, lw=0.7, c="grey")
+ax[0].plot(buys, x[buys], "^", c="g", ms=5, label="buy at -m*")
+ax[0].plot(sells, x[sells], "v", c="r", ms=5, label="sell at +m*")
+for v in (m0, -m0):
+    ax[0].axhline(v, ls="--", lw=0.8)
+ax[0].set(xlabel="session", ylabel="X", title=f"F5a: Bertram's rule, half-life 20, c = 0.1 s, m* = {m0:.2f} s")
+ax[1].plot(np.cumsum(pnl), label="simulated cumulative P&L")
+ax[1].plot(np.arange(len(x)) * 2 * float(M.rate(m0, k20, s, c)), ls="--",
+           label="theory: 2 x rate x time (long and short legs)")
+ax[1].set(xlabel="session", ylabel="P&L (units of s)", title="F5b: realised vs theoretical return")
+for a in ax:
+    a.legend(fontsize=8)
+P.save(fig, paths.REPL_F / "F5_strategy_on_a_path.png")
+
+fig, ax = P.axes(3)
+T = M.cycle_times(k20, s, 0.5 * s, 0.0025, N, seed)
+ET, VT = M.cycle_time_moments(0.5 * s, k20, s)
+ax[0].hist(T, bins=60, density=True, alpha=0.6, label="simulated cycles")
+ax[0].axvline(T.mean(), c="b", label=f"simulated mean {T.mean():.1f}")
+ax[0].axvline(ET, c="r", ls="--", label=f"Bertram E[T] {ET:.1f}")
+ax[0].set(xlabel="cycle time (sessions)", title="F6a: one cell, m = 0.5 s, half-life 20")
+ax[1].plot(T1.theory, T1.simulated, "o")
+lim = [T1.theory.min() * 0.8, T1.theory.max() * 1.2]
+ax[1].plot(lim, lim, "k--", lw=0.8, label="45-degree line")
+ax[1].set(xscale="log", yscale="log", xlabel="Bertram E[T]", ylabel="simulated mean", title="F6b: every cell, theory vs simulation")
+ax[2].errorbar(T1b.dt, 100 * T1b.rel_err, 200 * T1b.se, fmt="o-")
+ax[2].axhline(0, c="k", lw=0.8)
+ax[2].set(xscale="log", xlabel="simulation step dt", ylabel="error (%), +- 2 se", title="F6c: error vanishes as dt shrinks")
+for a in ax[:2]:
+    a.legend(fontsize=8)
+P.save(fig, paths.REPL_F / "F6_theory_vs_simulation.png")
