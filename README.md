@@ -8,14 +8,31 @@ bands -m and +m, and the band m* that maximises the expected return per unit tim
 results. We therefore reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
 (3) checking the formulas against simulated OU first-passage times.
 
-## Reproduce
+## Setup and reproduction (for running in your own environment)
 
-    pip install -e ".[dev]"
-    make all          # 01_get_data -> 02_build_dataset -> 03_replicate -> 04_extend   (or: make replicate, make test)
+Requirements: Python 3.10 or newer. No market data or WRDS account is needed for the replication.
 
-All parameters and the seed are in `configs/config.yaml`. `01_get_data` copies the WRDS Datastream contract tables from a local
-cache if `data.local_cache` exists, otherwise pulls them from WRDS (needs a WRDS login). The replication (`make replicate`)
-needs no data.
+```bash
+# 1. get the code (unzip the archive, or clone) and enter the folder
+cd DataDrivenMethodsOU
+
+# 2. create a fresh environment and install the package with its dependencies
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+# 3. reproduce Bertram (2010) and run the checks
+python scripts/03_replicate.py       # or: make replicate      (about 20 seconds)
+pytest -q tests/test_bertram.py tests/test_no_lookahead.py
+```
+
+Step 3 writes `results/replication/tables/T1-T4*.csv` and `results/replication/figures/F0-F6*.png` (copies are already committed).
+The output is deterministic: the seed is set in `configs/config.yaml`, which holds every parameter.
+
+**Extension (optional, preliminary).** `make all` (or scripts `01_get_data.py` -> `04_extend.py` in order) also runs the
+extension. Its market-data part needs the WRDS Datastream futures tables: `01_get_data.py` reads a local copy if
+`data.local_cache` in `configs/config.yaml` points to one, otherwise it pulls from WRDS (requires a WRDS login). Without
+data, `04_extend.py` still runs its simulated part.
 
 ## Results map
 
