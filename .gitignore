@@ -23,5 +23,5 @@ results/*/
 *.npz
 .env
 data/interim/
-results/replication/
-results/extension/
+!results/replication/
+!results/extension/
