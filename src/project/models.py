@@ -132,3 +132,40 @@ def posterior_draws(x, n, rng, s_dev=None):
     s = np.exp(lsd - 0.5 * np.log(-np.expm1(-2 * k)))
     centre = mu[i] + np.sqrt(var_mu[i]) * np.exp(lsd) * rng.standard_normal(n)
     return k, s, centre
+
+
+# ---------------------------------------------------------------- cycle-time variance and Sharpe
+def cycle_time_moments(m, kappa, s, n_grid=4001):
+    """Mean and variance of the full cycle time -m -> +m -> -m, by Siegert's recursion for OU first-passage
+    moments: E[T^n](a->b) = n (2/sigma^2) int_a^b e^{V(y)} int_{-inf}^y e^{-V(z)} E[T^{n-1}](z->b) dz dy,
+    V(x) = kappa x^2 / sigma^2. The two legs are independent mirror images, so the cycle is twice one leg."""
+    sig2 = 2 * kappa * s * s
+    lo = -m - 10 * s
+    z = np.linspace(lo, m, n_grid)
+    dz = z[1] - z[0]
+    V = kappa * z * z / sig2
+
+    def passage(prev):  # E[T^n](x -> m) on the grid, given E[T^(n-1)](x -> m)
+        inner = np.concatenate([[0.0], np.cumsum(0.5 * (np.exp(-V[1:]) * prev[1:] + np.exp(-V[:-1]) * prev[:-1]) * dz)])
+        f = np.exp(V) * inner * 2 / sig2
+        outer = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * dz)])
+        return outer[-1] - outer                           # integral from x up to m
+
+    t1 = passage(np.ones_like(z))
+    t2 = 2 * passage(t1)
+    i = np.argmin(np.abs(z + m))
+    mean_leg, var_leg = t1[i], t2[i] - t1[i] ** 2
+    return 2 * mean_leg, 2 * var_leg
+
+
+def sharpe(m, kappa, s, c, rf=0.0):
+    """Bertram's Sharpe ratio of the strategy: (mu - rf) / sigma per unit time, with
+    mu = (2m - c) / E[T] and sigma^2 = (2m - c)^2 Var[T] / E[T]^3."""
+    ET, VT = cycle_time_moments(m, kappa, s)
+    mu = (2 * m - c) / ET
+    return (mu - rf) / ((2 * m - c) * np.sqrt(VT / ET ** 3))
+
+
+def m_star_sharpe(kappa, s, c, rf=0.0):
+    grid = np.linspace(c / 2 + 1e-3 * s, 3 * s, 300)
+    return grid[np.argmax([sharpe(m, kappa, s, c, rf) for m in grid])]

@@ -11,6 +11,8 @@
 2. *Optimal band vs cost* (T2, F2). The first-order condition m* = c/2 + sqrt2 s F(m* / (sqrt2 s)) (F = Dawson's function), a lookup table and a brute-force grid agree to 1e-4 for c/s from 0.02 to 1. Examples: m* = 0.31 s at c = 0.02 s, 0.54 s at 0.1 s, 1.26 s at 1 s. F2 shows simulated return rates lying on the theoretical curves.
 3. *m* is independent of kappa* (F3, tests). The m*(c) curves for half-lives 20 and 60 coincide.
 
+4. *Variance of the cycle time and the Sharpe objective* (T3, T4, F4). We compute the variance by Siegert's recursion for OU first-passage moments rather than transcribing Bertram's closed form, which we could not consult. The recursion's mean reproduces his E[T] formula to within 0.3%, and its standard deviation matches simulated cycles (e.g. 58.3 vs 58.7 sessions at half-life 20, m = 0.5 s). Bertram's Sharpe ratio, (mu - rf) / sigma with mu = (2m - c)/E[T] and sigma^2 = (2m - c)^2 Var[T]/E[T]^3, then gives the Sharpe-optimal band. With rf = 0 the cost cancels and the optimum runs to the smallest band (0.05 s at c = 0.1 s). With rf > 0 it is interior and narrower than the return-maximising band (0.19-0.29 s vs 0.54 s for rf = 0.0005-0.002 per session). Checking the variance against Bertram's own expression is still open.
+
 **Extension in progress** (`scripts/04_extend.py`; details and the pre-registered research log in the companion repo).
 - *The model.* We do not plug point estimates into Bertram's formula. We sample the joint posterior of (kappa, s, centre) and push every draw through m*, giving a distribution of entry boundaries. A gate enters only when the posterior agrees on the side of the boundary.
 - *Simulated OU, first results (A_simulated.csv; P&L per 1000 sessions, in units of s, at the cracks' cost level):*

@@ -73,3 +73,31 @@ ax[2].set(xscale="log", xlabel="c / s", ylabel="m* / s", title="F3: optimal band
 for a in ax:
     a.legend(fontsize=8)
 P.save(fig, paths.REPL_F / "F1_F3_bertram.png")
+
+# ---- cycle-time variance (Siegert recursion) and the Sharpe-maximising band
+rows = []
+for kappa in r["kappas"]:
+    for j, m in enumerate(r["m_grid"]):
+        ET, VT = M.cycle_time_moments(m * s, kappa, s)
+        T = M.cycle_times(kappa, s, m * s, 0.0025, N, seed + 50 + j)
+        rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m, mean_erfi=M.expected_cycle_time(m * s, kappa, s),
+                         mean_siegert=ET, sd_siegert=np.sqrt(VT), sd_simulated=T.std(), se_sd=T.std() / np.sqrt(2 * N)))
+T3 = pd.DataFrame(rows)
+
+kappa, c = r["kappas"][0], 0.1 * s
+rows = [dict(rf_per_session=rf, m_star_sharpe=M.m_star_sharpe(kappa, s, c, rf), m_star_return=float(M.m_star(s, c)),
+             sharpe_at_optimum=M.sharpe(M.m_star_sharpe(kappa, s, c, rf), kappa, s, c, rf))
+        for rf in (0.0, 0.0005, 0.001, 0.002)]
+T4 = pd.DataFrame(rows)
+for name, t in (("T3_cycle_time_variance", T3), ("T4_m_star_sharpe", T4)):
+    t.round(5).to_csv(paths.REPL_T / f"{name}.csv", index=False)
+    print(t.round(4).to_string(index=False), "\n")
+
+fig, ax = P.axes(1)
+m = np.linspace(0.06, 2.5, 120)
+for rf in (0.0, 0.001, 0.002):
+    ax.plot(m, [M.sharpe(b * s, kappa, s, c, rf) for b in m], label=f"rf = {rf} per session")
+ax.axvline(float(M.m_star(s, c)), ls=":", color="k", lw=0.8, label="return-maximising m*")
+ax.set(xlabel="m / s", ylabel="Sharpe per unit time", title=f"F4: Sharpe vs band (c = {c} s, half-life 20)")
+ax.legend(fontsize=8)
+P.save(fig, paths.REPL_F / "F4_sharpe.png")

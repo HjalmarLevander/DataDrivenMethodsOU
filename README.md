@@ -25,6 +25,7 @@ needs no data.
 | (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the small excess of simulated over theoretical time is discrete monitoring of the barrier: it vanishes as the step shrinks (+11% at dt 0.04 -> -1.4% +- 1.6% at dt 0.0006) |
 | Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
 | m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
+| Variance of the cycle time and the Sharpe-maximising band | `T3_cycle_time_variance.csv`, `T4_m_star_sharpe.csv`, figure F4 | variance by Siegert's first-passage recursion (its mean reproduces Bertram's erfi formula to 0.3%; its sd matches simulated cycles); Sharpe-optimal bands per risk-free rate |
 | Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary; see `report/phase1.md` |
 
 ## Layout
