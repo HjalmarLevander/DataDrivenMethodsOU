@@ -48,8 +48,10 @@ def test_model_recovers_truth(name, ou_window):
         post = est.fit(ou_window - ou_window.mean(), rng)
     except NotImplementedError:
         pytest.skip(f"{name} is a stub")
-    assert 0.3 < np.mean(post.s) / 0.02 < 3.0
-    assert 0.2 < np.mean(np.log(2) / post.kappa) / 20.0 < 5.0
+    # Medians, not means: with a free centre (mcmc) the half-life posterior has a long right tail up to the 2000-day prior
+    # limit, so its mean is not a ballpark summary (one 500-day window: median 35d, mean 136d, truth 20d).
+    assert 0.3 < np.median(post.s) / 0.02 < 3.0
+    assert 0.2 < np.median(np.log(2) / post.kappa) / 20.0 < 5.0
 
 
 class TestPosterior:

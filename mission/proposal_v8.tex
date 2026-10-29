@@ -1,0 +1,174 @@
+% Corrected copy of the group draft. Changes marked "% CHANGED" (see list in chat).
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1.65cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,enumitem,titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=*,topsep=2pt}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.5em}{}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize Data Driven Methods in Finance}
+\fancyhead[R]{\footnotesize Preliminary Project Proposal}
+\fancyfoot[C]{\footnotesize\thepage}
+\setlength{\headheight}{13pt}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\erfi}{\operatorname{erfi}}
+\newcommand{\sd}{\operatorname{sd}}
+\newcommand{\argmax}{\operatorname*{arg\,max}}
+\newcommand{\heading}[1]{\textbf{#1}}
+
+\begin{document}
+\begin{center}
+{\large\bfseries When Should We Trust a Mean-Reversion Signal?\\
+Calibrated Uncertainty-Aware Entry for Commodity Futures Spreads}
+
+\vspace{3pt}
+\textbf{Group members:} Jay Patel and Hjalmar Levander \quad
+\textbf{Selected paper:} W.\ K.\ Bertram (2010), \emph{Analytic solutions for optimal statistical arbitrage trading}. \emph{Not on the course list; we ask the instructor to approve it.}
+
+\textbf{Project type:} extension of an existing study, plus a comparison of three entry rules.
+\end{center}
+
+\section{Research Objective and Hypothesis}
+\heading{Question.} If we account for how uncertain our estimates are, do we pick better entries on commodity spreads, after costs, than a rule that ignores the uncertainty?
+
+\heading{Background.} The classic rule enters a spread when it is 2 standard deviations from its mean \cite{gatev}; its profits have declined \cite{dofaff}. Bertram \cite{bertram} instead computes the best entry distance $m^*$ for a mean-reverting (Ornstein--Uhlenbeck, OU) spread, but assumes the model's parameters are known exactly. In practice we estimate them from about a year of data, so they are noisy.
+
+\heading{What we replicate and extend.} We replicate Bertram's expected trade length and optimal threshold versus cost on simulated OU paths. We extend them by estimating a \emph{distribution} for the parameters, hence for $m^*$, and entering only when that distribution says the signal is reliable.
+
+\heading{Why crack spreads.} A crack spread is a refiner's margin (product price minus crude). Refiners cut or raise output when margins move, which pushes the margin back toward the cost of refining. This is not guaranteed: outages and inventory shocks can hold it away from normal for months.
+
+\heading{Hypotheses.}
+\begin{itemize}
+\item \textbf{H1:} the estimated ranges for $m^*$ are correctly calibrated in simulation (a 90\% range contains the truth about 90\% of the time), and get worse when reversion is weak or the model is wrong.
+\item \textbf{H2:} skipping uncertain entries gives fewer stop-outs/timeouts and better net risk-adjusted performance than a point-estimate rule.
+\item \textbf{H3:} any gain survives controls matched for trading activity and volatility.
+\end{itemize}
+A null result is still informative.
+
+\heading{Power.} Two spreads that share the crude leg, one trade at a time, give only tens of trades in 2021--2025, many correlated. So simulation is our main evidence for H1, the market test is evidence for H2--H3, and we report effective trade counts everywhere.
+
+\heading{Related work.} Bayesian pairs trading exists \cite{ardia,altay}. Ours is a calibration study of uncertainty in the optimal \emph{threshold}, on matched-expiry commodity contracts, with selection-effect controls. We will check novelty before claiming it.
+
+\section{Data and Variable Construction}
+\begin{itemize}
+\item \textbf{Source, period, frequency:} WRDS/Refinitiv Datastream, daily settlement prices, 2010--2025, individual contracts (joined by \texttt{futcode}; tables \path{tr_ds_fut.wrds_fut_contract}, \path{wrds_contract_info}, \path{dsfutcontrchg}).
+\item \textbf{Universe:} WTI crude (CL), RBOB gasoline (RB), heating oil (HO).
+\item \textbf{Spreads} for each common delivery month $M$ (RB, HO in USD/gallon; CL in USD/barrel; 42 gallons per barrel \cite{cme}), each analysed separately:
+\end{itemize}
+\[
+S^{G}_{t,M}=42F^{RB}_{t,M}-F^{CL}_{t,M},\qquad S^{D}_{t,M}=42F^{HO}_{t,M}-F^{CL}_{t,M}.
+\]
+\begin{itemize}
+\item \textbf{Position:} one RB or HO contract against one CL contract (1,000 barrels each); P\&L $=1000\,q\,\Delta S$, $q=\pm1$.
+\item \textbf{Filters:} nearest common month with enough life for a 20-session hold and a 5-session delivery buffer; positive lagged volume in both legs; 252 prior observations. Fit and trade the same contract pair; never fit across a roll. No forward-filling; missing first-notice dates are validated or excluded.
+\item \textbf{Limitations:} settlements are not executable quotes; coverage and costs are not yet validated; two correlated spreads give few independent trades; no margins or intraday data.
+\end{itemize}
+
+\section{Proposed Methodology}
+\heading{Model.} Each spread $S$ reverts to a centre $\mu$ at speed $\kappa$ with scale $s$ (its typical distance from $\mu$): an AR(1) with intercept,
+\[
+S_{u+1}-\mu \;=\; e^{-\kappa}\,(S_u-\mu)+\text{noise},\qquad \text{noise sd}=s\sqrt{1-e^{-2\kappa}} .
+\]
+We estimate $\kappa,s$ \emph{and the centre $\mu$ together}, on a 252-day window refreshed weekly using past data only. (Subtracting a window mean first and fitting without an intercept biases $\kappa$; we keep that only as a robustness check.)
+
+\heading{Two estimators.}
+\begin{itemize}
+\item \textbf{MLE:} one best-fit value per parameter.
+\item \textbf{MCMC (Metropolis--Hastings):} a full distribution over $(\log\kappa,\log s,\mu)$. Priors are wide: $\log\kappa$ uniform over half-lives of 1--2000 days, $\log s$ and $\mu$ normal around the window's own values. Each step proposes a small random move $\theta'$ and accepts it with probability $\min\{1,\ \text{posterior}(\theta')/\text{posterior}(\theta)\}$, otherwise stays. Four chains; accept only if $\widehat R<1.01$ (chains agree) and effective sample size $>400$, otherwise skip that entry. Checked against an exact grid posterior on simulated paths.
+\end{itemize}
+
+\heading{Threshold (Bertram).} Enter at $-m$ and exit at $+m$ (spread centred), paying cost $c$ (USD/barrel) per trade. Bertram's return per trade is $m-a-c=2m-c$ over one cycle $a\to m\to a$. The best $m$ maximises return per unit time:
+\[
+m^*=\arg\max_{m>c/2}\frac{2m-c}{\E[T(m)]},\qquad
+\E[T(m)]=\frac{2\pi}{\kappa}\,\erfi\!\Big(\frac{m\sqrt\kappa}{\sigma}\Big),\quad \sigma=s\sqrt{2\kappa}.
+\]
+Key fact: $m^*$ depends only on $s$ and $c$. $\kappa$ sets how long trades take, not where to enter.
+
+\heading{Entry rules.} Take $J$ posterior draws $\theta^{(j)}$ and $m^{*(j)}=m^*(\theta^{(j)},c)$; let $m^0$ be $m^*$ at the MLE.
+\[
+p_t=\frac1J\sum_{j}\ind\{m^{*(j)}\le |S_t-\mu^{(j)}|\}\ \ (\text{how often the signal clears the threshold}),\qquad
+U_t=\frac{\sd_j(m^{*(j)})}{\operatorname{mean}_j(m^{*(j)})}\ \ (\text{noise-to-signal}).
+\]
+\begin{itemize}
+\item \textbf{Baseline (point estimate):} enter when $|S_t-\hat\mu|\ge m^0$.
+\item \textbf{Filtered:} the baseline condition \emph{and} $p_t\ge p_0$ \emph{and} $U_t\le u_0$. Short if $S_t>\mu$, long if below. ($p_t$ is not a probability of profit.)
+\item \textbf{Choosing} $(p_0,u_0)$ from $\{0.80,0.90,0.95\}\times\{0.25,0.50,1.00\}$ on 2018--2020 by net Sharpe, needing $\ge30$ validation trades; otherwise use $(0.90,0.50)$ and say evidence is insufficient.
+\end{itemize}
+
+\heading{Shared trading rules.} Same exit for all arms, frozen at the signal: exit at $+m^0$ on the far side; stop at $4s$ adverse; exit after 20 sessions or before delivery. One position per spread. Order at close $t$, fill at settlement $t+1$. Round-trip cost $c=\$0.02,0.05,0.10,0.20$ per barrel (primary $\$0.05$); these are stress assumptions, not observed costs.
+
+\heading{Caution.} The filter only removes baseline trades, and waiting for it means entering deeper, which raises profit per trade by itself. We therefore report trade count, profit per trade and stop/timeout rates for each arm.
+
+\heading{Benchmarks and split.} (i) 2-standard-deviation entry \cite{gatev}; (ii) MLE threshold; (iii) posterior-median threshold; (iv) full filter, all with the same exits. Develop 2010--2017, tune 2018--2020, lock, then test 2021--2025. Kalman/particle filters are optional follow-ups.
+
+\section{Technical Implementation / Research Pipeline}
+Raw contracts $\to$ cleaning and pairing $\to$ spreads $\to$ MLE/MCMC fit $\to$ $m^*$ distribution and entry signal $\to$ backtest $\to$ evaluation.
+\begin{itemize}
+\item \textbf{Clean/pair:} SQL pull and coverage audit in; validated history per contract pair out.
+\item \textbf{Fit:} 252-day window in; draws of $(\kappa,s,\mu)$ and $m^{*(j)}$ out.
+\item \textbf{Backtest:} signals in; orders, fills, costs and exit reasons out.
+\item \textbf{Checks first:} OU moments, threshold numerics, multipliers, trade directions, no roll P\&L, no look-ahead.
+\end{itemize}
+
+\section{Evaluation and Validation}
+\begin{itemize}
+\item \textbf{In-sample vs.\ out-of-sample:} every fit uses data through $t-1$ only; settings are chosen on 2018--2020; 2021--2025 is run once, locked.
+\item \textbf{Simulation (H1):} 500+ paths per design (half-lives 5, 20, 60 days; windows 126, 252, 504); 90\% interval coverage for $\kappa,s,\mu,m^*$; random-walk, jump and changing-parameter paths test misspecification.
+\item \textbf{Trading (H2--H3):} net P\&L, net Sharpe, drawdown, win rate, trade count, costs, stop/timeout rates, per spread and combined (reference capital USD 100,000, a reporting convention). Block-bootstrap intervals for differences (20-day blocks), randomly thinned MLE controls, and a volatility filter.
+\end{itemize}
+
+\section{Robustness and Potential Issues}
+\begin{tabularx}{\linewidth}{@{}P{3.4cm}Y@{}}
+\toprule
+\textbf{Issue} & \textbf{How we handle it}\\
+\midrule
+Regime change, weak reversion, prior/window choices & Check residuals and rolling half-lives; compare 126/252/504-day windows, prior widths, joint vs.\ window-centred fits, observation noise.\\
+Rolls, delivery, stale quotes & Fixed pairs, no roll gains, delivery cutoffs, report exclusions.\\
+Costs and execution & Cost stress, one extra day of delay, break-even cost.\\
+Look-ahead, selection, shared crude leg & Lagged inputs, fixed split, one final test run, activity/volatility controls, per-spread results.\\
+\bottomrule
+\end{tabularx}
+
+\section{Expected Results and Deliverables}
+(1) Documented dataset and feasibility report; (2) threshold replication plots; (3) calibration and misspecification tables; (4) trade ledger and net P\&L; (5) benchmark, cost and control comparisons with intervals; (6) report and presentation on when uncertainty filtering helps, fails or lacks evidence. The goal is an evidence-based answer about signal reliability, not a promised profit.
+
+\section{Work Plan}
+\begin{tabularx}{\linewidth}{@{}P{1.3cm}P{2.6cm}Y@{}}
+\toprule
+\textbf{Weeks} & \textbf{Stage} & \textbf{Planned work}\\
+\midrule
+1--2 & Data, research & Verify fields, units, coverage, delivery rules; freeze universe and definitions.\\
+3--4 & Implementation & MLE/MCMC and threshold solvers; simulation and accounting checks; calibration.\\
+5 & Validation & Small setting grid and costs; freeze configuration.\\
+6 & Validation & Locked out-of-sample test, bootstrap, controls.\\
+7 & Analysis & Robustness, failure cases, interpretation.\\
+8 & Finalization & Code, tables, report, presentation.\\
+\bottomrule
+\end{tabularx}
+
+\begingroup\footnotesize\raggedright\setlength{\parskip}{0pt}
+\begin{thebibliography}{6}
+\setlength{\itemsep}{1pt}
+\bibitem{bertram} Bertram, W. K. (2010). Analytic solutions for optimal statistical arbitrage trading. \emph{Physica A}, 389(11), 2234--2243.
+\bibitem{gatev} Gatev, E., Goetzmann, W. N., and Rouwenhorst, K. G. (2006). Pairs trading: Performance of a relative-value arbitrage rule. \emph{Review of Financial Studies}, 19(3), 797--827.
+\bibitem{dofaff} Do, B., and Faff, R. (2010). Does simple pairs trading still work? \emph{Financial Analysts Journal}, 66(4), 83--95.
+\bibitem{ardia} Ardia, D., Gatarek, L. T., Hoogerheide, L., and van Dijk, H. K. (2016). Return and risk of pairs trading using a simulation-based Bayesian procedure for predicting stable ratios of stock prices. \emph{Econometrics}, 4(1), 14.
+\bibitem{altay} Altay, S., Colaneri, K., and Eksi, Z. (2017). Pairs trading under drift uncertainty and risk penalization. arXiv:1704.06697.
+\bibitem{cme} CME Group. Introduction to crack spreads. cmegroup.com, accessed 11 October 2026.
+\end{thebibliography}
+\endgroup
+\end{document}

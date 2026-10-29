@@ -1,0 +1,56 @@
+joblib.externals.loky.process_executor._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/externals/loky/process_executor.py", line 490, in _process_worker
+    r = call_item()
+        ^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/externals/loky/process_executor.py", line 291, in __call__
+    return self.fn(*self.args, **self.kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 607, in __call__
+    return [func(*args, **kwargs) for func, args, kwargs in self.items]
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/DataDrivenMethodsOU/experiments/hjalmar/schwartz_carry.py", line 32, in fit_one
+    return at, sw.fit(window_data(pair_panel(kind), at), np.random.default_rng([ord(kind), at.toordinal()]))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/DataDrivenMethodsOU/src/ouspread/models/schwartz.py", line 93, in fit
+    prop = th + rng.multivariate_normal(np.zeros(3), scale * cov); lq = -nll(prop)
+                                                                         ^^^^^^^^^
+  File "/Users/hjalmar/DataDrivenMethodsOU/src/ouspread/models/schwartz.py", line 86, in <lambda>
+    nll = lambda th: -marginal(th, data)[0] if np.isfinite(marginal(th, data)[0]) else 1e12
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/DataDrivenMethodsOU/src/ouspread/models/schwartz.py", line 68, in marginal
+    L = np.linalg.cholesky(SEE); bhat = np.linalg.solve(SEE, SEe)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 876, in cholesky
+    r = gufunc(a, signature=signature)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 148, in _raise_linalgerror_nonposdef
+    raise LinAlgError("Matrix is not positive definite")
+numpy.linalg.LinAlgError: Matrix is not positive definite
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/hjalmar/DataDrivenMethodsOU/experiments/hjalmar/schwartz_carry.py", line 81, in <module>
+    p = pair_panel(kind); el = eligible_table(kind, cfg.need_left); rows = []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/DataDrivenMethodsOU/experiments/hjalmar/schwartz_carry.py", line 41, in fits
+    got.update(Parallel(n_jobs=-1)(delayed(fit_one)(kind, t) for t in todo)); cache.parent.mkdir(exist_ok=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 2098, in __call__
+    return output if self.return_generator else list(output)
+                                                ^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 1704, in _get_outputs
+    yield from self._retrieve()
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 1806, in _retrieve
+    self._raise_error_fast()
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 1885, in _raise_error_fast
+    error_job.get_result(self.timeout)
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 780, in get_result
+    return self._return_or_raise()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/hjalmar/.venv/lib/python3.12/site-packages/joblib/parallel.py", line 795, in _return_or_raise
+    raise self._result
+numpy.linalg.LinAlgError: Matrix is not positive definite

@@ -30,15 +30,18 @@ __all__ = ["Posterior", "Estimator", "point_posterior"]
 
 @dataclass(frozen=True)
 class Posterior:
-    """Draws from p(kappa, s | data).
+    """Draws from p(kappa, s | data), and of the centre mu when the estimator estimates it.
 
     kappa, s : (n_draws,) float arrays, paired element-wise -- draw i is the
     joint pair (kappa[i], s[i]). Keeping them paired matters: kappa and s are
     correlated in the posterior and marginal summaries would lose that.
+    mu : optional (n_draws,) centre draws, paired the same way. None means the
+    estimator was handed a centred window and the centre is not its business.
     """
 
     kappa: np.ndarray
     s: np.ndarray
+    mu: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         if self.kappa.shape != self.s.shape:
@@ -47,6 +50,8 @@ class Posterior:
             raise ValueError("kappa and s must be 1-D")
         if np.any(self.kappa <= 0) or np.any(self.s <= 0):
             raise ValueError("kappa and s must be strictly positive")
+        if self.mu is not None and self.mu.shape != self.kappa.shape:
+            raise ValueError("mu must match kappa and s")
 
     @property
     def n_draws(self) -> int:
@@ -61,6 +66,14 @@ class Posterior:
     def m_star_draws(self, c: float) -> np.ndarray:
         """p(m* | D): the induced distribution of the optimal entry threshold."""
         return m_star(self.s, c)
+
+    def boundaries(self, c: float) -> tuple[np.ndarray, np.ndarray]:
+        """Per-draw entry boundaries (lower, upper) = (mu - m*, mu + m*): buy at or below lower, sell at or above upper.
+        These are what the proposal's p_buy and p_sell (eq. 4) count against."""
+        if self.mu is None:
+            raise ValueError("boundaries need centre draws; this posterior has none")
+        m = self.m_star_draws(c)
+        return self.mu - m, self.mu + m
 
     def rate_draws(self, m, c: float) -> np.ndarray:
         """p(rate | D) at a fixed band `m`. Depends on kappa, unlike m*."""
@@ -93,9 +106,10 @@ class Posterior:
         }
 
 
-def point_posterior(kappa: float, s: float) -> Posterior:
+def point_posterior(kappa: float, s: float, mu: float | None = None) -> Posterior:
     """Wrap a point estimate so it satisfies the Posterior contract."""
-    return Posterior(kappa=np.array([float(kappa)]), s=np.array([float(s)]))
+    return Posterior(kappa=np.array([float(kappa)]), s=np.array([float(s)]),
+                     mu=None if mu is None else np.array([float(mu)]))
 
 
 class Estimator(ABC):

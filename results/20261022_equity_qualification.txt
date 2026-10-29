@@ -1,0 +1,12 @@
+1,473,577 stock-days, 775 stocks, 3017 days; median fitted reversion time 7.6 days; median round-trip cost 13.9 bp
+
+--- all: 1,473,577 stock-days ---
+  h= 1: FM slope   -1.6 bp per unit s (NW t  -4.8) | promised give-back 12%, realised +1% | decile trade per position: gross  +3.5 bp, net -31.4 bp
+  h= 5: FM slope   -2.8 bp per unit s (NW t  -2.1) | promised give-back 48%, realised +1% | decile trade per position: gross  +6.2 bp, net -29.0 bp
+  h=10: FM slope   -4.1 bp per unit s (NW t  -1.9) | promised give-back 73%, realised +2% | decile trade per position: gross  +8.2 bp, net -27.8 bp
+  h=20: FM slope   -5.4 bp per unit s (NW t  -1.4) | promised give-back 93%, realised +3% | decile trade per position: gross  +9.7 bp, net -27.7 bp
+--- fast (reversion time < 30 days): 1,460,011 stock-days ---
+  h= 1: FM slope   -1.6 bp per unit s (NW t  -4.7) | promised give-back 12%, realised +1% | decile trade per position: gross  +3.5 bp, net -31.4 bp
+  h= 5: FM slope   -2.8 bp per unit s (NW t  -2.1) | promised give-back 49%, realised +1% | decile trade per position: gross  +6.3 bp, net -29.0 bp
+  h=10: FM slope   -4.0 bp per unit s (NW t  -1.8) | promised give-back 74%, realised +2% | decile trade per position: gross  +8.1 bp, net -28.0 bp
+  h=20: FM slope   -5.1 bp per unit s (NW t  -1.3) | promised give-back 93%, realised +3% | decile trade per position: gross  +9.3 bp, net -28.2 bp

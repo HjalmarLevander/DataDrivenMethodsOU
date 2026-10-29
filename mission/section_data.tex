@@ -1,0 +1,23 @@
+\section{Data and Instruments}
+
+\textbf{Frequency.}
+We start with daily closing (settlement) data. Daily data is sufficient for the multi-week reversion horizons of interest, avoids microstructure noise, and keeps the project tractable. Intraday data is a possible later extension.
+
+\textbf{Sources.}
+WRDS (CRSP) and yfinance provide daily data for the equity and ETF benchmarks, including the comparison with Gatev et al.\ (2006). The commodity spreads require contract-level futures prices (settlement prices and last trade dates), which LSEG (Refinitiv Workspace / Datastream) provides. Continuous front-month series, such as those from yfinance, will not be used for the commodity spreads, because contract rolls create artificial jumps in the spread.
+
+\textbf{What we intend to trade.}
+We focus on spreads with a structural economic reason to mean-revert, chosen before any backtesting rather than searched for in the data:
+\begin{itemize}
+  \item \textbf{Crack spreads} (3-2-1, gasoline versus crude, heating oil versus crude), tied to refinery margins (Girma \& Paulson 1999).
+  \item \textbf{Soybean crush} (soybeans versus meal and oil), tied to processing margins and seasonality (Simon 1999).
+  \item \textbf{Brent--WTI}, tied to transport and arbitrage between the two crudes.
+  \item \textbf{Calendar spreads} in storable commodities, bounded by the cost of carry.
+\end{itemize}
+Each spread is built from same-delivery-month contracts, with returns measured within the held contracts, so that contract rolls do not create artificial profits.
+
+\textbf{Identifying the OU process.}
+The main problem in this project is identifying an OU process in a real market. To do so we use two stages. First, candidates are chosen by economic structure rather than by searching for statistical patterns. Second, a screen using past data only checks whether each candidate behaves like an OU process. Economic structure makes mean reversion plausible but does not guarantee it is tradable after costs, and the screen has limited power over a 252-day window, so a failed screen will not be taken as evidence against mean reversion. We report how many candidates pass, and the disagreement between our estimators (Hypothesis 3) serves as an additional diagnostic.
+
+\textbf{Synthetic benchmark.}
+Before using market data, we simulate OU paths with known parameters. This shows the optimal entry when the process truly is OU, and lets us check whether the credible intervals have close to nominal coverage (Hypothesis 1).

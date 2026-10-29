@@ -1,10 +1,9 @@
-"""Bayesian posteriors over (kappa, s).
+"""Bayesian posteriors.
 
-`grid.GridPosterior` is exact and works today; `metropolis.MetropolisHastings`
-is the sampler under study. Validate the sampler against the grid -- for a
-two-parameter model the grid is ground truth.
+`metropolis.JointMH` is the proposal's estimator: (log h, log s, mu) with a free centre. `grid.GridPosterior` is the
+exact (kappa, s) grid for a centred window, kept as the reference for the two-parameter model.
 """
 from .grid import GridPosterior, draw_from_grid, log_posterior_grid
-from .metropolis import MetropolisHastings
+from .metropolis import JointMH, JointMLE
 
-__all__ = ["GridPosterior", "MetropolisHastings", "log_posterior_grid", "draw_from_grid"]
+__all__ = ["GridPosterior", "JointMH", "JointMLE", "log_posterior_grid", "draw_from_grid"]

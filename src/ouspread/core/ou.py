@@ -20,7 +20,7 @@ import numpy as np
 
 __all__ = [
     "half_life", "kappa_from_half_life", "phi_from_kappa", "sigma_from_s",
-    "simulate_ou", "simulate_ou_tv", "ar1_sufficient_stats", "decay_weights",
+    "simulate_ou", "simulate_ou_tv", "ar1_sufficient_stats", "decay_weights", "gap_stats", "ou_loglik",
 ]
 
 
@@ -97,6 +97,37 @@ def ar1_sufficient_stats(y: np.ndarray, w: np.ndarray | None = None) -> dict:
         "Sxz": float((w * a * b).sum()),
         "Szz": float((w * b * b).sum()),
     }
+
+
+def gap_stats(y: np.ndarray, gaps: np.ndarray | None = None, w: np.ndarray | None = None) -> dict:
+    """Sufficient statistics of the OU transition likelihood with an unknown centre, grouped by session gap.
+
+    `gaps[i]` is the number of sessions between y[i-1] and y[i] (gaps[0] ignored). Returns {gap: (n, Sa, Sb, Saa, Sbb, Sab)}
+    over pairs (a, b) = (y[i-1], y[i]) with that gap, so the likelihood costs O(number of distinct gaps), not O(n).
+    Statistics are taken about y[0] to keep the sums well conditioned; `ou_loglik` undoes the shift.
+    `w[i]` weights the transition into y[i] (w[0]: the first observation); weighted sums give sum_i w_i log p(y_i | y_i-1).
+    """
+    y = np.asarray(y, float); z = y - y[0]
+    g = np.ones(len(y), int) if gaps is None else np.asarray(gaps, int)
+    w = np.ones(len(y)) if w is None else np.asarray(w, float); out = {}
+    for d in np.unique(g[1:]):
+        k = np.flatnonzero(g[1:] == d) + 1; a, b, v = z[k - 1], z[k], w[k]
+        out[int(d)] = (v.sum(), v @ a, v @ b, v @ (a * a), v @ (b * b), v @ (a * b))
+    return {"by_gap": out, "shift": float(y[0]), "w0": float(w[0])}
+
+
+def ou_loglik(stats: dict, kappa, s, mu) -> np.ndarray:
+    """Exact conditional log-likelihood of an OU with centre `mu` (proposal eq. 2), vectorised over parameter arrays:
+
+        S_{u+D} | S_u ~ N( mu + e^{-kappa D} (S_u - mu),  s^2 (1 - e^{-2 kappa D}) )
+    """
+    kappa, s, m = np.asarray(kappa, float), np.asarray(s, float), np.asarray(mu, float) - stats["shift"]
+    ll = 0.0
+    for d, (n, Sa, Sb, Saa, Sbb, Sab) in stats["by_gap"].items():
+        f = np.exp(-kappa * d); v = s * s * (1.0 - f * f); w = m * (1.0 - f)          # residual r = b - f a - w
+        rr = Sbb - 2 * f * Sab + f * f * Saa - 2 * w * (Sb - f * Sa) + n * w * w
+        ll = ll - 0.5 * (n * np.log(2.0 * np.pi * v) + rr / v)
+    return ll
 
 
 def decay_weights(n: int, halflife: float) -> np.ndarray:
