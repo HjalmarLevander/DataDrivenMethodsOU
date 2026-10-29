@@ -11,7 +11,7 @@ rules out.
 
 ## 2026-10-06 — Repository structure
 
-Separated by concern: `mission/`, `simulate/`, `models/`, `rules/`, `backtest/`,
+Separated by concern: `report/research_log/`, `simulate/`, `models/`, `rules/`, `backtest/`,
 `data/`, `validate/`, `results/`, `experiments/`. One owner per `models/`
 sub-folder so parallel work does not collide.
 
@@ -387,7 +387,7 @@ Calibration (`results/20261015_230850_calibration`, 500 paths per design):
 
 ## 2026-10-16 — Error analysis: kappa*T drives the error; the joint posterior overshoots; volatility mismatch drives real losses
 
-Full write-up: `mission/ERROR_ANALYSIS.md`. Scripts `experiments/hjalmar/error_{sim,sim_report,trades,real_variants}.py`,
+Full write-up: `report/research_log/ERROR_ANALYSIS.md`. Scripts `experiments/hjalmar/error_{sim,sim_report,trades,real_variants}.py`,
 outputs `results/20261016_error/`. Development data only. Specifications tried (none adopted; decisions for the group):
 * Simulation, 9 designs x 200 paths: log error of s on log error of kappa has slope -0.49 for every estimator, while the daily
   volatility is known to +-5%: threshold error is half the kappa error. MLE kappa bias +0.04 to +1.33 (log) as kappa*T falls 70 -> 1.5.
@@ -1056,14 +1056,14 @@ prior mean 0.80) -- the drift is not learned, as the identifiability result pred
 Caveats: one cost level (c/(sqrt2 s) ~ 0.014, the cracks'), one half-life (40), the proposal's 20-session cap; O-theta in W2 holds the current parameters fixed over its
 1000-session window (an approximation to the oracle); RBPF hyperparameters are oracle values (its best case).
 
-## 2026-10-25 — Handoff mission (2026-10-24) closed: the four answers, written up in `mission/FRAMEWORK.md`
+## 2026-10-25 — Handoff mission (2026-10-24) closed: the four answers, written up in `report/research_log/FRAMEWORK.md`
 1. Ground truth: a drifting centre is not identifiable from one series at T = 252 (and only for fast stretches at T = 1000); a constant-centre fit reports it as
    slower reversion. Better estimation is worth at most ~17-32% of P&L where reversion is real, mostly unreachable when the centre drifts, and zero on a
    crack-like martingale. The moving-centre MCMC tracks shifts better but is not better on P&L by the pre-registered rule.
 2. Screen: no spread in the pre-registered list has a meaningful hindsight ceiling; the one candidate (gasoline - distillate) reversed on 2006-09.
 3. Validation: keep the frozen spec; a success moves the odds by only x1.5-1.9. More power needs the validation-then-test pooled reading, which departs from the split
    and must be decided by Hjalmar before 2018-20 is opened. Nothing was run on 2018-20 or 2021-25.
-4. Framework: `mission/FRAMEWORK.md`.
+4. Framework: `report/research_log/FRAMEWORK.md`.
 Code added: `models/moving_centre.py` (+ `tests/test_moving_centre.py`), `experiments/hjalmar/{identifiability,truth_sim,ceiling_screen,confirm_rbho,validation_power}.py`.
 
 ## 2026-10-25 — PRE-REGISTRATION: asset sweep, "is the setup right but the spread wrong?" (written before any of it was run)

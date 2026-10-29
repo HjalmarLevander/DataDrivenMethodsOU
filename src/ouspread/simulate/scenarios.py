@@ -7,7 +7,7 @@ parameters when the model is exactly right, nothing it says about real spreads
 is worth reading.
 
 A Scenario is a recipe for a path plus the ground truth that generated it. The
-scenario list is deliberately fixed in advance (see mission/PLAN.md): choosing
+scenario list is deliberately fixed in advance (see report/research_log/PLAN.md): choosing
 scenarios after seeing which ones a favoured method wins is specification search.
 """
 from __future__ import annotations

@@ -1,33 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ouspread"
+name = "project"
 version = "0.1.0"
-description = "Optimal entry and signal strength for mean-reverting spreads under parameter uncertainty"
+description = "Bertram (2010) replication and an MCMC extension for crack-spread trading thresholds"
 requires-python = ">=3.10"
-dependencies = [
-    "numpy>=1.24",
-    "scipy>=1.10",
-    "pandas>=2.0",
-    "matplotlib>=3.7",
-]
+dependencies = ["numpy", "pandas>=2.0", "scipy", "numba", "matplotlib", "pyyaml", "pyarrow", "joblib", "wrds"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.1"]
-stats = ["statsmodels>=0.14"]
+dev = ["pytest", "ruff", "jupyter"]
 
 [project.scripts]
 ouspread = "ouspread.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src"]          # project (the deliverable) and ouspread (research code used by notebooks/)
+
+[tool.ruff]
+line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-
-[tool.ruff]
-line-length = 100
-target-version = "py310"

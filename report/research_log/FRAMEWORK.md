@@ -1,6 +1,6 @@
 # Framework: Bertram thresholds with an MCMC posterior, on crack-spread futures
 
-State on 25 October 2026. Every number here comes from `mission/DECISIONS.md` (the date in brackets is the entry). This page explains the model, says which parameters the data can pin down and when, and separates what is confirmed from what is still a hypothesis. Development data only: 2010-17, plus 2006-10..2009-12 as pre-sample. Validation (2018-20) and test (2021-25) are untouched.
+State on 25 October 2026. Every number here comes from `report/research_log/DECISIONS.md` (the date in brackets is the entry). This page explains the model, says which parameters the data can pin down and when, and separates what is confirmed from what is still a hypothesis. Development data only: 2010-17, plus 2006-10..2009-12 as pre-sample. Validation (2018-20) and test (2021-25) are untouched.
 
 ## 1. The model
 
@@ -106,4 +106,4 @@ The validation run then tests the one empirical hint, coarsely.
 
 ## 6. Asset sweep (25 October)
 
-`mission/SWEEP_2026-10-25.md` asks whether the setup is right but the spread wrong. It tests 59 futures spreads, twin share classes, SPY against its sector basket and peer-stock pairs, and adds a design map of where the setup can earn. Summary: at daily frequency no available spread has tradable reversion. Calendar spreads revert as a group, too slowly to pay their costs. The setup earns only where the traded price reverts with a half-life under ~20 sessions and cost below ~0.3 sqrt2 s.
+`report/research_log/SWEEP_2026-10-25.md` asks whether the setup is right but the spread wrong. It tests 59 futures spreads, twin share classes, SPY against its sector basket and peer-stock pairs, and adds a design map of where the setup can earn. Summary: at daily frequency no available spread has tradable reversion. Calendar spreads revert as a group, too slowly to pay their costs. The setup earns only where the traded price reverts with a half-life under ~20 sessions and cost below ~0.3 sqrt2 s.

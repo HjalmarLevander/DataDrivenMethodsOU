@@ -34,7 +34,7 @@ A number that is not in a `results/<timestamp>_<label>/` directory does not
 exist. The CLI writes config and rows automatically — use it rather than a
 notebook loop, so a reviewer can reproduce the run from its own output.
 
-Anything you tried and abandoned goes in `mission/DECISIONS.md`. Unlogged
+Anything you tried and abandoned goes in `report/research_log/DECISIONS.md`. Unlogged
 attempts are how specification search happens by accident.
 
 ## Scratch work

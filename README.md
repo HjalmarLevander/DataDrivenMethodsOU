@@ -1,104 +1,34 @@
-# DataDrivenMethodsOU
+# Bertram (2010) replication and an MCMC extension for crack-spread trading
 
-Optimal entry and signal strength for mean-reverting spreads, under parameter
-uncertainty. IEOR 4576 course project.
+**Paper:** W. K. Bertram (2010), *Analytic solutions for optimal statistical arbitrage trading*, Physica A 389(11), 2234-2243.
+**Team:** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
-**One-line thesis:** Bertram (2010) derives the optimal entry threshold for an
-OU spread assuming the parameters are known. They are not. This project asks
-whether modelling that uncertainty changes the decision — and whether it helps.
+Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between symmetric
+bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost. It reports no empirical
+results. We therefore reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
+(3) checking the formulas against simulated OU first-passage times.
 
----
+## Reproduce
 
-## Where things live
+    pip install -e ".[dev]"
+    make all          # 01_get_data -> 02_build_dataset -> 03_replicate -> 04_extend   (or: make replicate, make test)
 
-| Directory | What goes in it | Who touches it |
+All parameters and the seed are in `configs/config.yaml`. `01_get_data` copies the WRDS Datastream contract tables from a local
+cache if `data.local_cache` exists, otherwise pulls them from WRDS (needs a WRDS login). The replication (`make replicate`)
+needs no data.
+
+## Results map
+
+| Paper result | Our output | What it shows |
 |---|---|---|
-| `mission/` | The proposal, the plan, the decisions log. Read this first. | Everyone, rarely |
-| `src/ouspread/core/` | OU dynamics + Bertram thresholds. Pure maths, no data. | Nobody, ideally — it's done and tested |
-| `src/ouspread/simulate/` | Synthetic worlds with known truth + the study runner | Shared |
-| `src/ouspread/models/` | The estimators: `mle/`, `mcmc/`, `particle_filter/`, `kalman/` | **One owner per sub-folder** |
-| `src/ouspread/rules/` | Trading rules (z-score, Bertram point, Bertram posterior) | Shared |
-| `src/ouspread/backtest/` | Walk-forward engine, metrics, significance tests | Shared, carefully |
-| `src/ouspread/data/` | Pulling and building real spreads | One owner |
-| `src/ouspread/validate/` | Checks a series must pass before it is trusted | One owner |
-| `data/` | Pulled data. Gitignored — regenerate from `data/pull.py` | — |
-| `results/` | Past results, one dated folder per run | Append-only |
-| `experiments/` | Personal scratch space, one folder each | Yours alone |
-| `tests/` | The suite. Run before every push | Everyone |
+| Expected cycle time E[T](m) = (2 pi / kappa) erfi(m sqrt(kappa) / sigma) | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
+| (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the small excess of simulated over theoretical time is discrete monitoring of the barrier: it vanishes as the step shrinks (+11% at dt 0.04 -> -1.4% +- 1.6% at dt 0.0006) |
+| Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
+| m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
+| Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary; see `report/phase1.md` |
 
-The dependency direction is strictly downward: `core` depends on nothing,
-`models` on `core`, `rules` on `models`, `backtest` on `rules`. If you find
-yourself wanting an import that points back up, something is in the wrong place.
+## Layout
 
----
-
-## Getting started
-
-```bash
-pip install -e ".[dev]"
-pytest                          # should be all green
-python -m ouspread models       # what's implemented, what's a stub
-python -m ouspread scenarios    # the synthetic worlds
-python -m ouspread simulate --paths 20
-```
-
-`simulate` is the main entry point. It runs every
-(scenario x model x rule) combination on synthetic data where the truth is
-known, and writes a timestamped folder under `results/`.
-
----
-
-## How to add a model (the common case)
-
-Everything in `models/` implements one interface, so adding an estimator
-touches nothing else:
-
-```python
-from ouspread.models.base import Estimator, Posterior
-from ouspread.models.registry import register
-
-class MyEstimator(Estimator):
-    name = "mine"
-    def fit(self, y, rng) -> Posterior:
-        ...  # y is ONLY past data; return draws of (kappa, s)
-
-register("mine", MyEstimator)
-```
-
-It is now available everywhere, including `--models mine`, and the contract
-tests in `tests/test_models.py` run against it automatically.
-
-Two things to know before you start:
-
-- **The output is always a `Posterior`** — a bag of draws of `(kappa, s)`.
-  Point estimators are not a special case; they return one repeated draw. This
-  is what makes "point estimate vs full posterior" a fair comparison instead of
-  two code paths.
-- **Parameterise by `(kappa, s)`, not `(kappa, sigma)`**, where
-  `s = sigma/sqrt(2*kappa)` is the stationary sd. The entry threshold depends on
-  `s` and the cost *alone* — `kappa` only rescales time. See
-  `mission/derivation_m_star.md`.
-
----
-
-## The three rules that are not negotiable
-
-1. **No look-ahead.** Estimators see `y[t-window:t]`, never `y[t]`. Execution is
-   at `t+1`. The engine enforces this and `tests/test_backtest.py` proves it by
-   corrupting the future and checking the past does not move.
-2. **Contract-level futures only.** Never vendor "continuous" series. Splice
-   jumps look exactly like tradable mean reversion and will manufacture a
-   profitable-looking strategy that does not exist. See `src/ouspread/data/pull.py`.
-3. **Tune on validation, report once on the holdout.** Log every specification
-   you try in `mission/DECISIONS.md`, including the ones that failed.
-
----
-
-## Status
-
-Working: `core/`, `simulate/`, `rules/`, `backtest/`, `validate/`, and the models `mle/`, `mcmc/grid.py` (exact
-2-parameter posterior), `kalman/` (EM point estimate and `grid.py`, the noise-aware 3-parameter posterior),
-`particle_filter/`.
-
-Stubs awaiting an owner: `models/mcmc/metropolis.py` (validate it against the exact grids), `data/pull.py`.
-Each carries a design and acceptance checklist in its docstring. Findings so far: `mission/DECISIONS.md`.
+`src/project/` holds all logic (`models.py` Bertram formulas, simulation, MLE, posterior; `data.py` fixed-contract spreads; `features.py`
+signals; `evaluation.py` backtest and metrics); `scripts/` are thin entry points run in order; `results/` is generated and can be deleted.
+Research code and history: `src/ouspread/` (the research package used by `notebooks/`), `notebooks/hjalmar/` (exploratory scripts; never the source of a reported result), and `report/research_log/` (proposal versions and `DECISIONS.md`, the append-only log of every pre-registration, deviation and result). `tests/test_no_lookahead.py` guards against look-ahead.

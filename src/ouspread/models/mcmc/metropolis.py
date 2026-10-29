@@ -51,7 +51,7 @@ def log_post(z, stats, mu_dev, s_dev):
 def log_init(z, stats):
     """The first observation's stationary density N(y0; mu, s^2): adding it turns the conditional likelihood into the exact
     (unconditional) one. It keeps mu identified as kappa -> 0, which removes most of the slow-reversion overshoot
-    (mission/ERROR_ANALYSIS.md section 2)."""
+    (report/research_log/ERROR_ANALYSIS.md section 2)."""
     s, mu = np.exp(z[..., 1]), z[..., 2]
     return stats.get("w0", 1.0) * (-0.5 * np.log(2 * np.pi * s * s) - 0.5 * (stats["shift"] - mu) ** 2 / (s * s))
 

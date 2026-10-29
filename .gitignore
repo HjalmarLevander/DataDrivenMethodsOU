@@ -21,3 +21,7 @@ results/*/
 *.pkl
 *.parquet
 *.npz
+.env
+data/interim/
+results/replication/
+results/extension/

@@ -1,4 +1,4 @@
-"""Read error_sim.csv and print the decomposition used in mission/ERROR_ANALYSIS.md."""
+"""Read error_sim.csv and print the decomposition used in report/research_log/ERROR_ANALYSIS.md."""
 import sys
 
 import numpy as np

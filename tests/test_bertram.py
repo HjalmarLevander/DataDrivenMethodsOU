@@ -1,0 +1,28 @@
+import numpy as np
+
+from project import models as M
+
+
+def test_m_star_three_ways():
+    g = np.linspace(1e-4, 6, 200_001)
+    for c in (0.02, 0.1, 0.5, 1.0):
+        bf = g[np.argmax(np.where(2 * g > c, M.rate(g, 0.03, 1.0, c), -np.inf))]
+        assert abs(M.m_star_foc(1.0, c) - bf) < 1e-3 and abs(float(M.m_star(1.0, c)) - bf) < 1e-3
+
+
+def test_m_star_scales_with_s_and_ignores_kappa():
+    assert abs(M.m_star_foc(2.0, 0.2) - 2 * M.m_star_foc(1.0, 0.1)) < 1e-9
+    g = np.linspace(1e-4, 6, 100_001)
+    a, b = (g[np.argmax(np.where(2 * g > 0.1, M.rate(g, k, 1.0, 0.1), -np.inf))] for k in (0.01, 0.2))
+    assert a == b
+
+
+def test_cycle_time_formula_matches_fine_simulation():
+    k = np.log(2) / 20; T = M.cycle_times(k, 1.0, 0.5, 0.0025, 3000, 1)
+    assert abs(T.mean() / M.expected_cycle_time(0.5, k, 1.0) - 1) < 4 * T.std() / np.sqrt(3000) / T.mean() + 0.01
+
+
+def test_mle_and_posterior_recover_ou():
+    rng = np.random.default_rng(0); x = M.simulate_ou(5000, np.log(2) / 10, 2.0, rng, mu=5.0)
+    k, s, mu = M.ou_mle(x); assert abs(np.log(2) / k - 10) < 2 and abs(s - 2) < 0.2 and abs(mu - 5) < 0.3
+    kd, sd, md = M.posterior_draws(x[:500], 400, rng); assert np.quantile(md, 0.02) < 5 < np.quantile(md, 0.98)

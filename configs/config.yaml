@@ -1,0 +1,27 @@
+seed: 2010
+# --- replication: Bertram (2010), symmetric OU trading cycle -m -> +m -> -m
+replication:
+  kappas: [0.0347, 0.0116]        # half-lives 20 and 60 sessions
+  s: 1.0                          # stationary sd (units of the spread)
+  m_grid: [0.25, 0.5, 1.0, 1.5]   # band half-widths, in units of s
+  costs: [0.0, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]   # round-trip cost, units of s
+  dt: 0.01                        # simulation step (sessions) for first-passage times
+  n_cycles: 4000                  # simulated cycles per cell
+# --- extension (simulated OU): MCMC posterior vs MLE vs running-average z rule
+extension:
+  half_lives: [5, 20, 60]
+  chat: [0.01, 0.1]               # c / (sqrt(2) s)
+  window: 252
+  refit: 5
+  hold: 20
+  stop: 4.0
+  n_paths: 40
+  gate: {p0: 0.8, u0: 0.4}
+# --- data (fixed-contract crack spreads, WRDS Datastream)
+data:
+  wrds_user: hjalmarlev
+  local_cache: ~/futspread_data/raw  # used if present instead of a fresh WRDS pull
+  codes: {CL: 1986, RB: 2091, HO: 2029}
+  dev: ["2010-01-01", "2017-12-31"]
+  val: ["2018-01-01", "2020-12-31"]
+  test: ["2021-01-01", "2025-12-31"]

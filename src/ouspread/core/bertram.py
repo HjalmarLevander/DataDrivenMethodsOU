@@ -21,7 +21,7 @@ The first-order condition can be written with Dawson's function F:
 
     m* = c/2 + sqrt(2) s F( m* / (sqrt(2) s) )
 
-which is a fixed point, not a closed form. See mission/derivation_m_star.md. This
+which is a fixed point, not a closed form. See report/research_log/derivation_m_star.md. This
 module solves it two ways and the test suite checks they agree: a fast
 interpolation table (`m_star`) for backtests, and a Brent root-find
 (`m_star_exact`) as the reference implementation.
