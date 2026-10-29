@@ -21,7 +21,7 @@ needs no data.
 
 | Paper result | Our output | What it shows |
 |---|---|---|
-| Expected cycle time E[T](m) = (2 pi / kappa) erfi(m sqrt(kappa) / sigma) | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
+| Expected cycle time `E[T] = (2 pi / kappa) erfi(m / (sqrt(2) s))` | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
 | (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the small excess of simulated over theoretical time is discrete monitoring of the barrier: it vanishes as the step shrinks (+11% at dt 0.04 -> -1.4% +- 1.6% at dt 0.0006) |
 | Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
 | m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
