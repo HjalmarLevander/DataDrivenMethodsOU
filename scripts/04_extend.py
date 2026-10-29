@@ -75,8 +75,9 @@ def crack(kind, c=0.05):
             trades.setdefault(p, []).append(tr)
             if last >= 0:
                 free_from[p] = g.index[last]
-    return pd.DataFrame([dict(spread=kind, policy=p, **E.stats(daily[p].values, np.concatenate(trades[p])))
-                         for p in daily])
+    table = pd.DataFrame([dict(spread=kind, policy=p, **E.stats(daily[p].values, np.concatenate(trades[p])))
+                          for p in daily])
+    return table, pd.DataFrame(daily)
 
 
 if __name__ == "__main__":
@@ -95,6 +96,13 @@ if __name__ == "__main__":
     P.save(fig, paths.EXT_F / "A_simulated.png")
 
     if (paths.PROCESSED / "pair_G.parquet").exists():
-        B = pd.concat([crack("G"), crack("D")]).round(3)
+        (tg, dg), (td, dd) = crack("G"), crack("D")
+        B = pd.concat([tg, td]).round(3)
         B.to_csv(paths.EXT_T / "B_crack_dev.csv", index=False)
         print(B.to_string(index=False))
+        fig, ax = P.axes(2, w=7)
+        for a, (name, d) in zip(ax, (("gasoline crack", dg), ("distillate crack", dd))):
+            d.cumsum().plot(ax=a)
+            a.axhline(0, color="k", lw=0.6)
+            a.set(title=f"{name}, 2010-2017, net of $0.05/bbl", ylabel="cumulative P&L, $/bbl per bundle")
+        P.save(fig, paths.EXT_F / "B_crack_equity.png")
