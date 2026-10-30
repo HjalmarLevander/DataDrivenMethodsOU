@@ -58,36 +58,37 @@ $$E[T] = \pi (Erfi(\bar{m} / \sqrt(2)) - Erfi(\bar(a) / \sqrt(2))$$ where the ba
 
 # Trade length: mean and variance
 
-Bertram works in rescaled, unit-free variables. Levels are measured in units of the process's long-run standard
-deviation $\eta / \sqrt{2\alpha}$, and time in units of the reversion time $1/\alpha$:
+Bertram does all of his math in rescaled units, which is where the bars come from. Instead of measuring the levels in
+log price, he measures them in units of how far the process typically wanders, $\eta / \sqrt{2\alpha}$, and he measures time in
+units of $1/\alpha$. So
 
 $$\bar{a} = a\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{m} = m\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{t} = \alpha t .$$
 
-The strategy enters at $\bar a$ and exits at $\bar m$ (with $\bar a < \bar m$), then waits to return to $\bar a$. One trade lasts
-$T = T_1 + T_2$, the passage time from $\bar a$ to $\bar m$ plus the passage time back. Its mean is
+The nice thing about this is that the rescaled process looks the same for every $\alpha$ and $\eta$, so he only has to solve
+the problem once. To get back to real units we just multiply the levels back out and divide the times by $\alpha$.
 
-$$\mathbb{E}[T] = \pi\left(\operatorname{Erfi}\!\left(\bar m/\sqrt{2}\right) - \operatorname{Erfi}\!\left(\bar a/\sqrt{2}\right)\right),
-\qquad \operatorname{Erfi}(x) = -i\,\operatorname{Erf}(ix),$$
+The trade is: we buy at $\bar a$, sell at $\bar m$, and then wait for the process to come back down to $\bar a$. So one full
+trade is $T = T_1 + T_2$, the time to go up plus the time to come back. Bertram shows the expected trade length is
 
-and its variance is
+$$\mathbb{E}[T] = \pi\left(\operatorname{Erfi}\!\left(\bar m/\sqrt{2}\right) - \operatorname{Erfi}\!\left(\bar a/\sqrt{2}\right)\right)$$
 
-$$\mathbb{V}[T] = w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a),$$
+where $\operatorname{Erfi}(x) = -i\,\operatorname{Erf}(ix)$ is the imaginary error function, and the variance of the trade length is
 
-where
+$$\mathbb{V}[T] = w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a)$$
+
+with
 
 $$w_1(z) = \left(\frac12\sum_{k=1}^{\infty}\Gamma\!\left(\tfrac k2\right)\frac{(\sqrt2 z)^k}{k!}\right)^2
 - \left(\frac12\sum_{k=1}^{\infty}(-1)^k\,\Gamma\!\left(\tfrac k2\right)\frac{(\sqrt2 z)^k}{k!}\right)^2,$$
 
 $$w_2(z) = \sum_{k=1}^{\infty}\Gamma\!\left(\tfrac{2k-1}{2}\right)\Psi\!\left(\tfrac{2k-1}{2}\right)\frac{(\sqrt2 z)^{2k-1}}{(2k-1)!},$$
 
-with $\Gamma$ the gamma function and $\Psi$ the digamma function. Both results are in the rescaled time $\bar t$; dividing
-$\mathbb{E}[T]$ by $\alpha$ and $\mathbb{V}[T]$ by $\alpha^2$ gives sessions.
+where $\Gamma$ is the gamma function and $\Psi$ the digamma function. Both are in the rescaled time, so we divide
+$\mathbb{E}[T]$ by $\alpha$ and $\mathbb{V}[T]$ by $\alpha^2$ to get sessions.
 
-**Check against simulation.** We simulate trades directly from the OU process and compare them with the formulas.
-The mean matches Bertram's $\mathbb{E}[T]$ (Table T1). For the variance, the table below evaluates his formula exactly as
-printed; Bertram gives no numerical values of his own, so the comparison is with our simulated trades.
-
-Standard deviation of the trade length, in sessions (Table T3; 4000 simulated trades per row):
+To check these we simulate trades straight from the OU process and compare. The mean lines up with Bertram's formula
+(Table T1). The variance was more interesting. Bertram doesn't give any numbers of his own, so all we can do is compare
+his formula with our simulated trades:
 
 | half-life | $\bar m$ | Bertram's formula | simulated |
 |---|---|---|---|
@@ -100,40 +101,42 @@ Standard deviation of the trade length, in sessions (Table T3; 4000 simulated tr
 | 60 | 1 | 353.8 | 318.9 ± 3.6 |
 | 60 | 1.5 | 629.8 | 584.3 ± 6.5 |
 
-As printed, the formula overstates the standard deviation by 7-22%. Replacing $\Psi$ by $\Psi - \Psi(1)$ (adding Euler's
-constant $\gamma \approx 0.577$ to the digamma) brings it within about 2% of the simulation in every row but one (4%), so we
-use that form in the rest of the replication. The printed equation also has two evident typos, $w_2(m)$ for $w_2(\bar m)$
-and $\sqrt2\,x$ for $\sqrt2\,z$.
+*Standard deviation of the trade length in sessions (Table T3), 4000 simulated trades per row.*
 
-**Bertram's Figure 1.** With his parameters ($\alpha = 180.967$, $\eta = 0.1538$, $c = 0.001$) we evaluate $\mathbb{E}[T]$ and
-$\mathbb{V}[T]$ on his grid of entry levels $a$ and exit levels $m$ in $[-0.02, 0.02]$.
+As printed, the formula comes out 7-22% too high. When we swap $\Psi$ for $\Psi - \Psi(1)$, which is the same as adding
+Euler's constant $\gamma \approx 0.577$ to the digamma, it lands within about 2% of the simulation in every row but one (4%).
+So we use that version from here on. The printed equation also has two small typos: it says $w_2(m)$ where it should be
+$w_2(\bar m)$, and $\sqrt2\,x$ where it should be $\sqrt2\,z$.
+
+## Bertram's Figure 1
+
+Bertram's Figure 1 plots $\mathbb{E}[T]$ and $\mathbb{V}[T]$ over a grid of entry levels $a$ and exit levels $m$, using
+$\alpha = 180.967$, $\eta = 0.1538$ and $c = 0.001$. We ran the same thing.
 
 ![Bertram's Figure 1 reproduced](../results/replication/figures/F8_bertram_fig1.png)
 
-*Figure F8. Same layout as Bertram's Figure 1, and the same shape. The trade is longest and most variable for the widest
-band ($a = -0.02$, $m = 0.02$); both surfaces fall steeply as either level moves toward zero; both are zero where $a \ge m$
-(no trade). The heights differ: our maximum is $\mathbb{E}[T] = 0.30$ and $\mathbb{V}[T] = 0.039$, while his axes show
-about 1 and 0.45. The ratio $\mathbb{V}/\mathbb{E}^2$ agrees (0.43 here, about 0.45 in his figure), and scaling the levels by a factor of
-1.22 reproduces both of his corner values ($\mathbb{E} = 1.0$, $\mathbb{V} = 0.47$). So the formulas agree with his figure,
-but the paper does not state the conversion from $a, m$ to $\bar a, \bar m$ used for it. We use
-$\bar m = m\sqrt{2\alpha}/\eta$, under which his $\mathbb{E}[T]$ matches our simulations exactly.*
+The shape matches his. The trade is longest, and the most variable, when the band is widest ($a = -0.02$, $m = 0.02$),
+both surfaces drop off fast as either level moves toward zero, and both are zero when $a \ge m$ since there is no trade.
 
+The heights don't match exactly. Our peak is $\mathbb{E}[T] = 0.30$ and $\mathbb{V}[T] = 0.039$, while his axes go up to
+about 1 and 0.45. But the ratio $\mathbb{V}/\mathbb{E}^2$ is the same (0.43 for us, about 0.45 for him), and if we scale
+the levels up by 1.22 we get both of his corner values ($\mathbb{E} = 1.0$, $\mathbb{V} = 0.47$). So the formulas agree with
+his figure. The paper just doesn't say how he converted $a, m$ into $\bar a, \bar m$ for this plot. We stick with
+$\bar m = m\sqrt{2\alpha}/\eta$, since that is the one where his $\mathbb{E}[T]$ matches our simulations exactly.
 
 # Return per unit time
 
-Each completed trade earns the move from entry to exit minus the round-trip cost, $r = m - a - c$, and takes a random time
-$T$. Over a long horizon the strategy completes about $t / \mathbb{E}[T]$ trades, so Bertram's expected return and variance of
-return per unit time are
+Once we have the trade length, the return is pretty straightforward. Every trade makes the move from entry to exit minus
+the cost, $r = m - a - c$, and it takes a random amount of time $T$. Over a long stretch we fit in about $t / \mathbb{E}[T]$
+trades, so the expected return and the variance of the return per unit time are
 
 $$\mu = \mathbb{E}[\text{Return}] = \frac{m - a - c}{\mathbb{E}[T]}, \qquad
 \sigma^2 = \mathbb{V}[\text{Return}] = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
 
-The variance comes from the trade length being random: the more irregular the trades, the more the return over any period
-varies around $\mu$.
+The variance is there because the trades don't all take the same amount of time. The more irregular they are, the more
+our return over any given period bounces around $\mu$.
 
-## Pseudocode
-
-All four results in a few lines (the repo versions are in `src/project/models.py`):
+In code all four of these are only a few lines each (the real versions are in `src/project/models.py`):
 
 ```python
 def bar(level, alpha, eta):                      # Bertram's rescaled level
@@ -159,19 +162,24 @@ def V_return(a, m, c, alpha, eta):               # variance of return per unit t
     return (m - a - c) ** 2 * V_T(a, m, alpha, eta) / E_T(a, m, alpha, eta) ** 3
 ```
 
-## Check against simulation
-
-We simulate 20,000 complete trades, string them together, and cut the timeline into blocks 40 trades long. In each block
-the return is $r$ times the number of trades completed; the mean and variance of that return, divided by the block length,
-should equal $\mu$ and $\sigma^2$. The bands include asymmetric ones ($a \neq -m$), since Bertram's formulas allow any $a < m$
-(half-life 20 sessions, $s = 1$, $c = 0.1$; Table T5):
+To check these we simulate 20,000 trades, string them together into one long timeline, and cut it into blocks about 40
+trades long. In each block the return is just $r$ times the number of trades that finished, so the mean and variance of
+that, divided by the block length, should give us $\mu$ and $\sigma^2$. We also tried some uneven bands ($a \neq -m$), since
+Bertram's formulas work for any $a < m$. This is with a half-life of 20 sessions, $s = 1$ and $c = 0.1$ (Table T5):
 
 | $a$ | $m$ | $\mathbb{E}[\text{Return}]$, formula | simulated | $\mathbb{V}[\text{Return}]$, formula | simulated |
 |---|---|---|---|---|---|
-| -0.5 | 0.5 | 0.0119 | 0.0116 | 0.0064 | 0.0064 |
-| -1 | 1 | 0.0110 | 0.0109 | 0.0078 | 0.0084 |
-| -1 | 0.5 | 0.0113 | 0.0111 | 0.0075 | 0.0074 |
-| -0.25 | 1 | 0.0110 | 0.0108 | 0.0073 | 0.0068 |
+| -0.5 | 0.5 | 0.0119 | 0.0117 | 0.0064 | 0.0060 |
+| -1 | 1 | 0.0110 | 0.0110 | 0.0078 | 0.0074 |
+| -1 | 0.5 | 0.0113 | 0.0113 | 0.0075 | 0.0079 |
+| -0.25 | 1 | 0.0110 | 0.0109 | 0.0073 | 0.0069 |
 
-The means agree to about 2%. The simulated trades run slightly long because the barrier is checked only every 0.005
-sessions, as in Table T1b. The variances agree to within their sampling error (about 6% with 500 blocks).
+And the same thing over a range of bands, so we can see the whole curve:
+
+![Expected return and variance of return](../results/replication/figures/F9_return_mean_variance.png)
+
+The simulated points sit on Bertram's curves. The expected return has a clear peak around $m \approx 0.54$, which is the
+optimal band from before: go narrower and the cost eats the profit, go wider and we wait too long between trades. The
+variance keeps growing as the band gets wider. The means agree to within about 2% and the variances to within their
+sampling error (about 6% with 500 blocks). We had to check the barrier finely here, every 0.001 sessions. With a coarser
+step the simulated trades come out a bit too long, the same effect as in Table T1b.

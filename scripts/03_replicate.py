@@ -81,7 +81,7 @@ def step5_sharpe_band(c=0.1 * S):
     return pd.DataFrame(rows)
 
 
-def step6_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=20_000, dt=0.005):
+def step6_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=20_000, dt=0.001):
     """E[Return] and V[Return] per unit time against simulation. Simulated trades are strung together; over blocks of
     length L the return is r times the number of completed trades, so mean / L -> E[Return] and variance / L -> V[Return]."""
     rows = []
@@ -156,6 +156,31 @@ def figure_bertram_fig1(alpha=180.9670, eta=0.1538, n=41):
     fig.suptitle(f"F8: Bertram's Fig. 1 reproduced (alpha = {alpha}, eta = {eta}, c = 0.001)")
     P.save(fig, paths.REPL_F / "F8_bertram_fig1.png")
     return E.max(), V.max()
+
+
+def figure_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=8_000, dt=0.001):
+    """F9: E[Return] and V[Return] per unit time against the band m (a = -m): Bertram's formulas (lines) and
+    simulated trades (dots, +- 2 standard errors), computed as in step 6."""
+    grid = np.linspace(0.1, 1.6, 120)
+    pts = []
+    for j, m in enumerate((0.25, 0.5, 0.75, 1.0, 1.25, 1.5)):
+        T = trade_times(alpha, eta, -m, m, dt, n, SEED + 300 + j)
+        L = 40 * T.mean()
+        R = (2 * m - c) * np.bincount((np.cumsum(T) // L).astype(int))[:-1]
+        k = len(R)
+        pts.append((m, R.mean() / L, 2 * R.std() / L / np.sqrt(k), R.var() / L, 2 * R.var() / L * np.sqrt(2 / k)))
+    pts = np.array(pts)
+    fig, ax = P.axes(2)
+    ax[0].plot(grid, [M.return_mean(-m, m, c, alpha, eta) for m in grid], label="Bertram's formula")
+    ax[0].errorbar(pts[:, 0], pts[:, 1], pts[:, 2], fmt="o", ms=4, label="simulated")
+    ax[0].set(xlabel="band m (a = -m), units of s", ylabel="E[Return] per session", title="F9a: expected return")
+    ax[1].plot(grid, [M.return_var(-m, m, c, alpha, eta) for m in grid], label="Bertram's formula")
+    ax[1].errorbar(pts[:, 0], pts[:, 3], pts[:, 4], fmt="o", ms=4, label="simulated")
+    ax[1].set(xlabel="band m (a = -m), units of s", ylabel="V[Return] per session", title="F9b: variance of return")
+    for a in ax:
+        a.legend(fontsize=8)
+    fig.suptitle(f"half-life 20 sessions, s = 1, c = {c}", fontsize=9)
+    P.save(fig, paths.REPL_F / "F9_return_mean_variance.png")
 
 
 def figure_bertram(T1):
@@ -267,6 +292,7 @@ if __name__ == "__main__":
     print("Figures F0-F6")
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)
+    figure_returns()
     print('F8 corner values (E[T], V[T]):', [round(v, 3) for v in figure_bertram_fig1()])
     figure_bertram(T1)
     figure_sharpe()
