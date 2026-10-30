@@ -53,7 +53,11 @@ widen. Within a panel, $\alpha$ grows from blue to green: the pull back to zero 
 Given the OU engine, we want to rpelicate the behavior of Bertam's paper. Recall Bertam defines $T_1, T_2$ which is the time for the proces to travel from $a$ to $m$ and $m$ to $a$ respectivley. 
 
 The derrivations eventually show that 
-$$E[T] = \pi (Erfi(\bar{m} / \sqrt(2)) - Erfi(\bar(a) / \sqrt(2))$$ where the bar noti
+$$
+\mathbb{E}[T] = \pi \left(\operatorname{Erfi}\left(\bar{m} / \sqrt{2}\right) - \operatorname{Erfi}\left(\bar{a} / \sqrt{2}\right)\right)
+$$
+
+where the bar noti
 
 
 # Trade length: mean and variance
