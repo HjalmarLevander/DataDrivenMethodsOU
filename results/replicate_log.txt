@@ -1,4 +1,4 @@
-Step 1: expected trade length, formula vs simulation
+Section 2: trade length and return, formula vs simulation
 
 T1_cycle_time
  half_life  m_over_s    theory  simulated     se  rel_err
@@ -10,7 +10,6 @@ T1_cycle_time
    59.7541      0.50  225.4403   229.6084 2.6985   0.0185
    59.7541      1.00  516.4336   523.9374 5.0259   0.0145
    59.7541      1.50 1001.2435  1004.6358 9.2612   0.0034
-Step 2: the remaining gap vanishes as the simulation step shrinks
 
 T1b_cycle_time_convergence
     dt  rel_err     se
@@ -18,17 +17,6 @@ T1b_cycle_time_convergence
 0.0100   0.0271 0.0168
 0.0025   0.0228 0.0168
 0.0006  -0.0140 0.0159
-Step 3: optimal band vs cost, three independent solutions
-
-T2_m_star_vs_cost
- c_over_s  foc_root  table  brute_force
-     0.02    0.3127 0.3128       0.3128
-     0.05    0.4268 0.4269       0.4268
-     0.10    0.5417 0.5416       0.5417
-     0.20    0.6906 0.6906       0.6906
-     0.50    0.9643 0.9643       0.9643
-     1.00    1.2644 1.2644       1.2644
-Step 4: variance of the trade length, formula vs simulation
 
 T3_trade_length_variance
  half_life  m_over_s  sd_formula  sd_simulated     se
@@ -40,7 +28,23 @@ T3_trade_length_variance
    59.7541      0.50    174.2907      166.9093 1.8661
    59.7541      1.00    315.4068      318.8583 3.5649
    59.7541      1.50    588.8717      584.2641 6.5323
-Step 5: Bertram's Table 1 (maximum expected return)
+
+T6_return_mean_variance
+    a   m  E_return_formula  E_return_simulated  V_return_formula  V_return_simulated  blocks
+-0.50 0.5            0.0119              0.0117            0.0064              0.0060     499
+-1.00 1.0            0.0110              0.0110            0.0078              0.0074     500
+-1.00 0.5            0.0113              0.0113            0.0074              0.0079     499
+-0.25 1.0            0.0110              0.0109            0.0073              0.0069     499
+
+T2_m_star_vs_cost
+ c_over_s  foc_root  table  brute_force
+     0.02    0.3127 0.3128       0.3128
+     0.05    0.4268 0.4269       0.4268
+     0.10    0.5417 0.5416       0.5417
+     0.20    0.6906 0.6906       0.6906
+     0.50    0.9643 0.9643       0.9643
+     1.00    1.2644 1.2644       1.2644
+Section 3: optimal strategies, Bertram's Tables 1 and 2
 
 T4_bertram_table1
      c  a_paper  a_ours  a_approx_paper  a_approx_ours  mu_paper  mu_ours  mu_approx_paper  mu_approx_ours
@@ -53,7 +57,6 @@ T4_bertram_table1
 0.0150  -0.0134 -0.0134         -0.0166        -0.0166    0.1486   0.1486           0.1278          0.1278
 0.0175  -0.0144 -0.0144         -0.0183        -0.0183    0.1196   0.1196           0.0944          0.0944
 0.0200  -0.0154 -0.0154         -0.0199        -0.0199    0.0954   0.0954           0.0672          0.0672
-Step 6: Bertram's Table 2 (maximum Sharpe ratio)
 
 T5_bertram_table2
     rf  a_paper  a_ours  S_paper  S_ours  mu_paper  mu_ours  var_paper  var_ours
@@ -66,14 +69,6 @@ T5_bertram_table2
 0.0150  -0.0138 -0.0138   2.5102  2.5102    0.3127   0.3127     0.0030    0.0030
 0.0175  -0.0150 -0.0150   2.0220  2.0220    0.2755   0.2755     0.0029    0.0029
 0.0200  -0.0162 -0.0162   1.6249  1.6249    0.2389   0.2389     0.0028    0.0028
-Step 7: expected return and variance of return, formula vs simulation
-
-T6_return_mean_variance
-    a   m  E_return_formula  E_return_simulated  V_return_formula  V_return_simulated  blocks
--0.50 0.5            0.0119              0.0117            0.0064              0.0060     499
--1.00 1.0            0.0110              0.0110            0.0078              0.0074     500
--1.00 0.5            0.0113              0.0113            0.0074              0.0079     499
--0.25 1.0            0.0110              0.0109            0.0073              0.0069     499
 Figures
 done: tables in /Users/hjalmar/DataDrivenMethodsOU/results/replication/tables, figures in /Users/hjalmar/DataDrivenMethodsOU/results/replication/figures
 EXIT 0
