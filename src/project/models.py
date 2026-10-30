@@ -157,12 +157,12 @@ def brownian(T, w0=0.0, dt=1e-2, rng=None):
     return w0 + np.concatenate([[0.0], np.cumsum(dW)])
 
 
-def ou_from_brownian(W, alpha, nu, x0=0.0, dt=1e-2):
-    """Euler steps of dX = -alpha X dt + nu dW, driven by a given Brownian path W."""
+def ou_from_brownian(W, alpha, eta, x0=0.0, dt=1e-2):
+    """Euler steps of dX = -alpha X dt + eta dW (Bertram's notation), driven by a given Brownian path W."""
     x = np.empty(len(W))
     x[0] = x0
     for t in range(1, len(W)):
-        x[t] = x[t - 1] - alpha * x[t - 1] * dt + nu * (W[t] - W[t - 1])
+        x[t] = x[t - 1] - alpha * x[t - 1] * dt + eta * (W[t] - W[t - 1])
     return x
 
 

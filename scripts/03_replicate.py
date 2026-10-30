@@ -105,18 +105,42 @@ def figure_building_the_ou(rng):
 
 def figure_parameter_grid(rng, T=750, dt=1e-2):
     """F7: OU paths in Bertram's notation, built as in the report: one Brownian path W, then Euler steps of
-    dX = -alpha X dt + nu dW for a grid of alpha (colours) and nu (panels). Same W everywhere, so only the parameters differ."""
+    dX = -alpha X dt + eta dW for a grid of alpha (colours) and eta (panels). Same W everywhere, so only the parameters differ."""
     W = M.brownian(T, dt=dt, rng=rng)
     t = np.arange(len(W)) * dt
     fig, ax = P.axes(3, w=4.2, h=3.2)
-    for j, nu in enumerate((0.05, 0.1, 0.2)):
+    for j, eta in enumerate((0.05, 0.1, 0.2)):
         for alpha in (0.01, 0.035, 0.14):
-            ax[j].plot(t, M.ou_from_brownian(W, alpha, nu, dt=dt), lw=0.8,
+            ax[j].plot(t, M.ou_from_brownian(W, alpha, eta, dt=dt), lw=0.8,
                        label=f"alpha = {alpha} (half-life {np.log(2) / alpha:.0f})")
-        ax[j].set(title=f"nu = {nu}", xlabel="time (sessions)", ylim=(-2.2, 2.2))
+        ax[j].set(title=f"eta = {eta}", xlabel="time (sessions)", ylim=(-2.2, 2.2))
     ax[0].set_ylabel("X (log price)")
     ax[0].legend(fontsize=7)
     P.save(fig, paths.REPL_F / "F7_ou_alpha_nu_grid.png")
+
+
+def figure_bertram_fig1(alpha=180.9670, eta=0.1538, n=41):
+    """Bertram's Figure 1: E[T] and V[T] over entry a and exit m in [-0.02, 0.02] (zero where a >= m), his parameters.
+    Levels are rescaled as bar = level * sqrt(2 alpha) / eta and time by 1 / alpha."""
+    from scipy.special import erfi
+    grid = np.linspace(-0.02, 0.02, n)
+    m, a = np.meshgrid(grid, grid, indexing="ij")
+    scale = np.sqrt(2 * alpha) / eta
+    E = np.where(a < m, np.pi * (erfi(m * scale / np.sqrt(2)) - erfi(a * scale / np.sqrt(2))) / alpha, 0.0)
+    V = np.zeros_like(E)
+    for i in range(n):
+        for j in range(n):
+            if a[i, j] < m[i, j]:
+                V[i, j] = M.bertram_variance(a[i, j] * scale, m[i, j] * scale) / alpha ** 2
+    fig = P.plt.figure(figsize=(8, 8))
+    for k, (Z, name) in enumerate(((E, "E[Trade Length]"), (V, "V[Trade Length]"))):
+        ax = fig.add_subplot(2, 1, k + 1, projection="3d")
+        ax.plot_surface(a, m, Z, cmap="Greys", edgecolor="k", linewidth=0.2)    # axes laid out as in Bertram's figure
+        ax.set(xlabel="a", ylabel="m", zlabel=name[0] + "[T]", title=name)
+        ax.view_init(elev=22, azim=-135)
+    fig.suptitle(f"F8: Bertram's Fig. 1 reproduced (alpha = {alpha}, eta = {eta}, c = 0.001)")
+    P.save(fig, paths.REPL_F / "F8_bertram_fig1.png")
+    return E.max(), V.max()
 
 
 def figure_bertram(T1):
@@ -226,6 +250,7 @@ if __name__ == "__main__":
     print("Figures F0-F6")
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)
+    print('F8 corner values (E[T], V[T]):', [round(v, 3) for v in figure_bertram_fig1()])
     figure_bertram(T1)
     figure_sharpe()
     figure_strategy(rng)
