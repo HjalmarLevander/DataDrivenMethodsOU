@@ -1,10 +1,7 @@
-"""Bertram (2010) threshold mathematics, OU simulation and estimation.
+"""Bertram (2010), "Analytic solutions for optimal statistical arbitrage trading", and our extension.
 
-OU spread: dX = -kappa (X - mu) dt + sigma dW, stationary sd s = sigma / sqrt(2 kappa).
-Bertram's cycle: enter at mu - m, exit at mu + m, wait for the return to mu - m.
-    E[T](m) = (2 pi / kappa) * erfi(m / (sqrt2 s))
-    rate(m) = (2m - c) / E[T](m),   m* = argmax over m > c/2
-m* depends on (kappa, sigma) only through s: kappa just rescales time.
+The log price X follows an OU process, dX = -alpha X dt + eta dW (stationary sd s = eta / sqrt(2 alpha)). Bertram's strategy
+enters at a, exits at m > a, and waits to return to a. Sections below follow the paper; equation numbers are his.
 """
 import numpy as np
 from numba import njit
@@ -12,40 +9,29 @@ from scipy.optimize import brentq
 from scipy.special import dawsn, erfi
 
 LOG2 = np.log(2.0)
-LOGH = np.linspace(0.0, np.log(2000.0), 61)  # half-life grid for the posterior, 1-2000 sessions
 
 
-# ---------------------------------------------------------------- Bertram (2010)
-def expected_cycle_time(m, kappa, s):
-    return 2 * np.pi / kappa * erfi(np.asarray(m) / (np.sqrt(2) * s))
+# ====================================================================================================
+# Simulating the OU process (the replication's ground truth)
+# ====================================================================================================
 
 
-def rate(m, kappa, s, c):
-    return (2 * np.asarray(m) - c) / expected_cycle_time(m, kappa, s)
+def brownian(T, w0=0.0, dt=1e-2, rng=None):
+    """Brownian motion on [0, T]: independent Gaussian increments dW ~ N(0, dt), accumulated."""
+    rng = rng or np.random.default_rng()
+    dW = rng.normal(0.0, np.sqrt(dt), int(T / dt))
+    return w0 + np.concatenate([[0.0], np.cumsum(dW)])
 
 
-def m_star_foc(s, c):
-    """Root of the first-order condition m = c/2 + sqrt2 s F(m / (sqrt2 s)), F = Dawson."""
-    def foc(m):
-        return m - c / 2 - np.sqrt(2) * s * dawsn(m / (np.sqrt(2) * s))
-    return brentq(foc, c / 2 + 1e-12, c / 2 + 20 * s, xtol=1e-14)
+def ou_from_brownian(W, alpha, eta, x0=0.0, dt=1e-2):
+    """Euler steps of dX = -alpha X dt + eta dW (Bertram's notation), driven by a given Brownian path W."""
+    x = np.empty(len(W))
+    x[0] = x0
+    for t in range(1, len(W)):
+        x[t] = x[t - 1] - alpha * x[t - 1] * dt + eta * (W[t] - W[t - 1])
+    return x
 
 
-# In units u = m / (sqrt2 s) the objective depends on c / (sqrt2 s) only: tabulate once.
-_U = np.linspace(1e-4, 6.0, 30_000)
-_CHAT = np.exp(np.linspace(np.log(1e-3), np.log(10.0), 800))
-_USTAR = np.array([_U[np.argmax(np.where(2 * _U > ch, (2 * _U - ch) / erfi(_U), -np.inf))]
-                   for ch in _CHAT])
-
-
-def m_star(s, c):
-    """Optimal band, vectorised over s (used for posterior draws)."""
-    s = np.asarray(s, float)
-    chat = np.clip(c / (np.sqrt(2) * s), _CHAT[0], _CHAT[-1])
-    return np.sqrt(2) * s * np.interp(np.log(chat), np.log(_CHAT), _USTAR)
-
-
-# ---------------------------------------------------------------- simulation
 def simulate_ou(n, kappa, s, rng, mu=0.0):
     """Daily path, exact discretisation, started from the stationary law."""
     phi = np.exp(-kappa)
@@ -77,7 +63,155 @@ def cycle_times(kappa, s, m, dt, n_cycles, seed):
     return out
 
 
-# ---------------------------------------------------------------- estimation
+@njit(cache=True)
+def trade_times(alpha, eta, a, m, dt, n_trades, seed):
+    """Simulated lengths of complete trades a -> m -> a of dX = -alpha X dt + eta dW (exact step, barrier checked every dt)."""
+    np.random.seed(seed)
+    phi = np.exp(-alpha * dt)
+    sd = eta * np.sqrt((1 - phi * phi) / (2 * alpha))
+    out = np.empty(n_trades)
+    x, t, k, going_up = a, 0.0, 0, True
+    while k < n_trades:
+        x = phi * x + sd * np.random.standard_normal()
+        t += dt
+        if going_up and x >= m:
+            going_up = False
+        elif not going_up and x <= a:
+            out[k] = t
+            k, t, going_up, x = k + 1, 0.0, True, a
+    return out
+
+
+# ====================================================================================================
+# Bertram (2010), section 2: trade length and return, in his notation (alpha, eta, a, m)
+# ====================================================================================================
+
+
+def bars(level, alpha, eta):
+    """Bertram's rescaled level (section 2): level * sqrt(2 alpha) / eta."""
+    return level * np.sqrt(2 * alpha) / eta
+
+
+def trade_length_mean(a, m, alpha, eta):
+    """Eq. (9): E[T] = pi (Erfi(mbar / sqrt2) - Erfi(abar / sqrt2)), divided by alpha to get real time."""
+    abar, mbar = bars(a, alpha, eta), bars(m, alpha, eta)
+    return np.pi * (erfi(mbar / np.sqrt(2)) - erfi(abar / np.sqrt(2))) / alpha
+
+
+def _series(z, j):
+    """Gamma(j/2) (sqrt2 z)^j / j! for an array of indices j (computed in logs to avoid overflow)."""
+    from scipy.special import gammaln
+    return np.exp(gammaln(j / 2) + j * np.log(np.sqrt(2) * abs(z)) - gammaln(j + 1)) * np.sign(z) ** j
+
+
+def bertram_variance(abar, mbar, K=160):
+    """Bertram's V[T] for the full trade a -> m -> a, in dimensionless time (divide by alpha^2 for real time):
+        V = w1(mbar) - w1(abar) - w2(mbar) + w2(abar),  bars = level * sqrt(2 alpha) / eta,
+    with Psi(x) = psi(x) - psi(1) as Bertram defines it (psi = digamma)."""
+    from scipy.special import digamma
+    k = np.arange(1, K + 1)
+    j = 2 * np.arange(1, K // 2) - 1
+
+    def w1(z):
+        t = _series(z, k)
+        return (0.5 * t.sum()) ** 2 - (0.5 * ((-1.0) ** k * t).sum()) ** 2
+
+    def w2(z):
+        return (_series(z, j) * (digamma(j / 2) - digamma(1.0))).sum()
+
+    return w1(mbar) - w1(abar) - w2(mbar) + w2(abar)
+
+
+def trade_length_var(a, m, alpha, eta):
+    """V[T] = w1(mbar) - w1(abar) - w2(mbar) + w2(abar), divided by alpha^2 (Bertram eq. 10)."""
+    return bertram_variance(bars(a, alpha, eta), bars(m, alpha, eta)) / alpha ** 2
+
+
+def return_mean(a, m, c, alpha, eta):
+    """Eq. (11): E[Return] per unit time. Each trade earns r = m - a - c and lasts E[T] on average."""
+    return (m - a - c) / trade_length_mean(a, m, alpha, eta)
+
+
+def return_var(a, m, c, alpha, eta):
+    """Eq. (12): V[Return] per unit time, r^2 V[T] / E[T]^3."""
+    return (m - a - c) ** 2 * trade_length_var(a, m, alpha, eta) / trade_length_mean(a, m, alpha, eta) ** 3
+
+
+# ====================================================================================================
+# Bertram (2010), section 3: optimal strategies
+# ====================================================================================================
+
+
+def optimal_entry(c, alpha, eta):
+    """Eq. (13): the a < 0 solving e^(alpha a^2 / eta^2) (2a + c) = eta sqrt(pi / alpha) Erfi(a sqrt(alpha) / eta); exit m = -a."""
+    from scipy.optimize import brentq
+    k = np.sqrt(alpha) / eta
+    return brentq(lambda a: np.exp((a * k) ** 2) * (2 * a + c) - eta * np.sqrt(np.pi / alpha) * erfi(a * k), -10 / k, -1e-12)
+
+
+def optimal_entry_approx(c, alpha, eta):
+    """Eq. (14): third-order Taylor approximation of eq. (13), valid for small a sqrt(alpha) / eta."""
+    A = (c ** 3 * alpha ** 3 + 24 * c * alpha ** 2 * eta ** 2
+         - 4 * np.sqrt(3 * c ** 4 * alpha ** 5 * eta ** 2 + 36 * c ** 2 * alpha ** 4 * eta ** 4) + 0j) ** (1 / 3)
+    return (-c / 4 - c ** 2 * alpha / (4 * A) - A / (4 * alpha)).real
+
+
+def sharpe(a, m, c, rf, alpha, eta):
+    """Eq. (15): S = (mu - r*) / sigma with r* = rf / E[T], i.e. (m - a - c - rf) sqrt(E[T] / ((m - a - c)^2 V[T]))."""
+    return (m - a - c - rf) * np.sqrt(trade_length_mean(a, m, alpha, eta) / ((m - a - c) ** 2 * trade_length_var(a, m, alpha, eta)))
+
+
+def optimal_sharpe_entry(c, rf, alpha, eta):
+    """Maximise eq. (16): the symmetric band a < 0, m = -a, with the highest Sharpe ratio."""
+    from scipy.optimize import minimize_scalar
+    s = eta / np.sqrt(2 * alpha)
+    r = minimize_scalar(lambda a: -sharpe(a, -a, c, rf, alpha, eta), bounds=(-6 * s, -(c / 2) * 1.0001),
+                        method="bounded", options={"xatol": 1e-12})
+    return r.x
+
+
+# ====================================================================================================
+# The same results in units of the stationary sd s (symmetric band -m..+m); used by the checks and the extension
+# ====================================================================================================
+
+
+def expected_cycle_time(m, kappa, s):
+    return 2 * np.pi / kappa * erfi(np.asarray(m) / (np.sqrt(2) * s))
+
+
+def rate(m, kappa, s, c):
+    return (2 * np.asarray(m) - c) / expected_cycle_time(m, kappa, s)
+
+
+def m_star_foc(s, c):
+    """Root of the first-order condition m = c/2 + sqrt2 s F(m / (sqrt2 s)), F = Dawson."""
+    def foc(m):
+        return m - c / 2 - np.sqrt(2) * s * dawsn(m / (np.sqrt(2) * s))
+    return brentq(foc, c / 2 + 1e-12, c / 2 + 20 * s, xtol=1e-14)
+
+
+# In units u = m / (sqrt2 s) the objective depends on c / (sqrt2 s) only, so the optimum is tabulated once.
+_U = np.linspace(1e-4, 6.0, 30_000)
+_CHAT = np.exp(np.linspace(np.log(1e-3), np.log(10.0), 800))
+_USTAR = np.array([_U[np.argmax(np.where(2 * _U > ch, (2 * _U - ch) / erfi(_U), -np.inf))]
+                   for ch in _CHAT])
+
+
+def m_star(s, c):
+    """Optimal band, vectorised over s (used for posterior draws)."""
+    s = np.asarray(s, float)
+    chat = np.clip(c / (np.sqrt(2) * s), _CHAT[0], _CHAT[-1])
+    return np.sqrt(2) * s * np.interp(np.log(chat), np.log(_CHAT), _USTAR)
+
+
+# ====================================================================================================
+# Extension: estimating the parameters from data (MLE and the MCMC posterior)
+# ====================================================================================================
+
+
+LOGH = np.linspace(0.0, np.log(2000.0), 61)  # half-life grid for the posterior, 1-2000 sessions
+
+
 def ou_mle(x):
     """Exact-transition MLE via the AR(1) regression x[t] = a + phi x[t-1] + e. Returns (kappa, s, mu)."""
     X = np.c_[np.ones(len(x) - 1), x[:-1]]
@@ -132,120 +266,3 @@ def posterior_draws(x, n, rng, s_dev=None):
     s = np.exp(lsd - 0.5 * np.log(-np.expm1(-2 * k)))
     centre = mu[i] + np.sqrt(var_mu[i]) * np.exp(lsd) * rng.standard_normal(n)
     return k, s, centre
-
-
-# ---------------------------------------------------------------- the report's step-by-step construction
-def brownian(T, w0=0.0, dt=1e-2, rng=None):
-    """Brownian motion on [0, T]: independent Gaussian increments dW ~ N(0, dt), accumulated."""
-    rng = rng or np.random.default_rng()
-    dW = rng.normal(0.0, np.sqrt(dt), int(T / dt))
-    return w0 + np.concatenate([[0.0], np.cumsum(dW)])
-
-
-def ou_from_brownian(W, alpha, eta, x0=0.0, dt=1e-2):
-    """Euler steps of dX = -alpha X dt + eta dW (Bertram's notation), driven by a given Brownian path W."""
-    x = np.empty(len(W))
-    x[0] = x0
-    for t in range(1, len(W)):
-        x[t] = x[t - 1] - alpha * x[t - 1] * dt + eta * (W[t] - W[t - 1])
-    return x
-
-
-# ---------------------------------------------------------------- Bertram's closed-form variance of the trade length
-def _series(z, j):
-    """Gamma(j/2) (sqrt2 z)^j / j! for an array of indices j (computed in logs to avoid overflow)."""
-    from scipy.special import gammaln
-    return np.exp(gammaln(j / 2) + j * np.log(np.sqrt(2) * abs(z)) - gammaln(j + 1)) * np.sign(z) ** j
-
-
-def bertram_variance(abar, mbar, K=160):
-    """Bertram's V[T] for the full trade a -> m -> a, in dimensionless time (divide by alpha^2 for real time):
-        V = w1(mbar) - w1(abar) - w2(mbar) + w2(abar),  bars = level * sqrt(2 alpha) / eta,
-    with Psi(x) = psi(x) - psi(1) as Bertram defines it (psi = digamma)."""
-    from scipy.special import digamma
-    k = np.arange(1, K + 1)
-    j = 2 * np.arange(1, K // 2) - 1
-
-    def w1(z):
-        t = _series(z, k)
-        return (0.5 * t.sum()) ** 2 - (0.5 * ((-1.0) ** k * t).sum()) ** 2
-
-    def w2(z):
-        return (_series(z, j) * (digamma(j / 2) - digamma(1.0))).sum()
-
-    return w1(mbar) - w1(abar) - w2(mbar) + w2(abar)
-
-
-# ---------------------------------------------------------------- Bertram's four results, in his notation
-def bars(level, alpha, eta):
-    """Bertram's rescaled level: level * sqrt(2 alpha) / eta."""
-    return level * np.sqrt(2 * alpha) / eta
-
-
-def trade_length_mean(a, m, alpha, eta):
-    """E[T] = pi (Erfi(mbar / sqrt2) - Erfi(abar / sqrt2)), divided by alpha to get real time."""
-    abar, mbar = bars(a, alpha, eta), bars(m, alpha, eta)
-    return np.pi * (erfi(mbar / np.sqrt(2)) - erfi(abar / np.sqrt(2))) / alpha
-
-
-def trade_length_var(a, m, alpha, eta):
-    """V[T] = w1(mbar) - w1(abar) - w2(mbar) + w2(abar), divided by alpha^2 (Bertram eq. 10)."""
-    return bertram_variance(bars(a, alpha, eta), bars(m, alpha, eta)) / alpha ** 2
-
-
-def return_mean(a, m, c, alpha, eta):
-    """E[Return] per unit time: each trade earns r = m - a - c and lasts E[T] on average."""
-    return (m - a - c) / trade_length_mean(a, m, alpha, eta)
-
-
-def return_var(a, m, c, alpha, eta):
-    """V[Return] per unit time: r^2 V[T] / E[T]^3."""
-    return (m - a - c) ** 2 * trade_length_var(a, m, alpha, eta) / trade_length_mean(a, m, alpha, eta) ** 3
-
-
-@njit(cache=True)
-def trade_times(alpha, eta, a, m, dt, n_trades, seed):
-    """Simulated lengths of complete trades a -> m -> a of dX = -alpha X dt + eta dW (exact step, barrier checked every dt)."""
-    np.random.seed(seed)
-    phi = np.exp(-alpha * dt)
-    sd = eta * np.sqrt((1 - phi * phi) / (2 * alpha))
-    out = np.empty(n_trades)
-    x, t, k, going_up = a, 0.0, 0, True
-    while k < n_trades:
-        x = phi * x + sd * np.random.standard_normal()
-        t += dt
-        if going_up and x >= m:
-            going_up = False
-        elif not going_up and x <= a:
-            out[k] = t
-            k, t, going_up, x = k + 1, 0.0, True, a
-    return out
-
-
-# ---------------------------------------------------------------- Bertram's optimal strategies (section 3)
-def optimal_entry(c, alpha, eta):
-    """Eq. (13): the a < 0 solving e^(alpha a^2 / eta^2) (2a + c) = eta sqrt(pi / alpha) Erfi(a sqrt(alpha) / eta); exit m = -a."""
-    from scipy.optimize import brentq
-    k = np.sqrt(alpha) / eta
-    return brentq(lambda a: np.exp((a * k) ** 2) * (2 * a + c) - eta * np.sqrt(np.pi / alpha) * erfi(a * k), -10 / k, -1e-12)
-
-
-def optimal_entry_approx(c, alpha, eta):
-    """Eq. (14): third-order Taylor approximation of eq. (13), valid for small a sqrt(alpha) / eta."""
-    A = (c ** 3 * alpha ** 3 + 24 * c * alpha ** 2 * eta ** 2
-         - 4 * np.sqrt(3 * c ** 4 * alpha ** 5 * eta ** 2 + 36 * c ** 2 * alpha ** 4 * eta ** 4) + 0j) ** (1 / 3)
-    return (-c / 4 - c ** 2 * alpha / (4 * A) - A / (4 * alpha)).real
-
-
-def sharpe(a, m, c, rf, alpha, eta):
-    """Eq. (15): S = (mu - r*) / sigma with r* = rf / E[T], i.e. (m - a - c - rf) sqrt(E[T] / ((m - a - c)^2 V[T]))."""
-    return (m - a - c - rf) * np.sqrt(trade_length_mean(a, m, alpha, eta) / ((m - a - c) ** 2 * trade_length_var(a, m, alpha, eta)))
-
-
-def optimal_sharpe_entry(c, rf, alpha, eta):
-    """Maximise eq. (16): the symmetric band a < 0, m = -a, with the highest Sharpe ratio."""
-    from scipy.optimize import minimize_scalar
-    s = eta / np.sqrt(2 * alpha)
-    r = minimize_scalar(lambda a: -sharpe(a, -a, c, rf, alpha, eta), bounds=(-6 * s, -(c / 2) * 1.0001),
-                        method="bounded", options={"xatol": 1e-12})
-    return r.x
