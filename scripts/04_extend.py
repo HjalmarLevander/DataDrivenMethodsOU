@@ -1,4 +1,8 @@
-"""Extension: MCMC posterior thresholds against plug-in rules.
+"""Stage 4 (extension, preliminary): Bertram's bands with ESTIMATED parameters -- MCMC posterior vs plug-in rules.
+
+Input:  configs/config.yaml; for part B also data/processed/ (stages 1-2).
+Output: results/extension/tables/A_simulated.csv, B_crack_dev.csv and figures A_simulated.png, B_crack_equity.png.
+
 
 Same engine for every policy (cost, hold <= 20, stop 4 s, next-session fills):
   oracle (true parameters, simulation only) | MLE Bertram | z = 2 on the running average (Gatev-style)

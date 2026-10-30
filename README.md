@@ -34,6 +34,17 @@ extension. Its market-data part needs the WRDS Datastream futures tables: `01_ge
 `data.local_cache` in `configs/config.yaml` points to one, otherwise it pulls from WRDS (requires a WRDS login). Without
 data, `04_extend.py` still runs its simulated part.
 
+## Pipeline
+
+| Stage | Script | What it does | Input | Output | Needed for the replication? |
+|---|---|---|---|---|---|
+| 1 | `scripts/01_get_data.py` | copies (or pulls from WRDS) the raw futures contract tables | local copy or WRDS login | `data/raw/` | no |
+| 2 | `scripts/02_build_dataset.py` | builds the gasoline and distillate crack spreads, one delivery month at a time | `data/raw/` | `data/processed/` | no |
+| 3 | `scripts/03_replicate.py` | reproduces Bertram (2010) on simulated OU paths, in five steps (cycle time, convergence, optimal band, variance, Sharpe band) | `configs/config.yaml` | `results/replication/` | **yes, this is the replication** |
+| 4 | `scripts/04_extend.py` | extension (preliminary): estimated parameters, MCMC vs MLE vs z = 2 | config, `data/processed/` | `results/extension/` | no |
+
+All logic lives in `src/project/`; the scripts only call it. `models.py` holds Bertram's formulas and the OU simulation.
+
 ## Results map
 
 | Paper result | Our output | What it shows |
