@@ -58,21 +58,21 @@ $$E[T] = \pi (Erfi(\bar{m} / \sqrt(2)) - Erfi(\bar(a) / \sqrt(2))$$ where the ba
 
 # Trade length: mean and variance
 
-Bertram does all of his math in rescaled units, which is where the bars come from. Instead of measuring the levels in
-log price, he measures them in units of how far the process typically wanders, $\eta / \sqrt{2\alpha}$, and he measures time in
-units of $1/\alpha$. So
+Bertram does all of his math in rescaled units, which is where the bars come from. With $Y_t = X_t\sqrt{2\alpha}/\eta$ and the
+time dilation $\tau = \alpha t$ the process becomes $dY_\tau = -Y_\tau d\tau + \sqrt2\, dW_\tau$, the same for every $\alpha$ and $\eta$.
+The levels become
 
-$$\bar{a} = a\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{m} = m\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{t} = \alpha t .$$
+$$\bar{a} = a\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{m} = m\,\frac{\sqrt{2\alpha}}{\eta},$$
 
-The nice thing about this is that the rescaled process looks the same for every $\alpha$ and $\eta$, so he only has to solve
-the problem once. To get back to real units we just multiply the levels back out and divide the times by $\alpha$.
+so he only has to solve the problem once, and to get back to real units we multiply the levels back out and divide the
+times by $\alpha$.
 
-The trade is: we buy at $\bar a$, sell at $\bar m$, and then wait for the process to come back down to $\bar a$. So one full
-trade is $T = T_1 + T_2$, the time to go up plus the time to come back. Bertram shows the expected trade length is
+The trade is: we buy at $a$, sell at $m$, and then wait for the process to come back down to $a$. So one full trade is
+$T = T_1 + T_2$, the time to go up plus the time to come back. Bertram shows the expected trade length is
 
 $$\mathbb{E}[T] = \pi\left(\operatorname{Erfi}\!\left(\bar m/\sqrt{2}\right) - \operatorname{Erfi}\!\left(\bar a/\sqrt{2}\right)\right)$$
 
-where $\operatorname{Erfi}(x) = -i\,\operatorname{Erf}(ix)$ is the imaginary error function, and the variance of the trade length is
+where $\operatorname{Erfi}$ is the imaginary error function, and the variance of the trade length is
 
 $$\mathbb{V}[T] = w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a)$$
 
@@ -83,60 +83,40 @@ $$w_1(z) = \left(\frac12\sum_{k=1}^{\infty}\Gamma\!\left(\tfrac k2\right)\frac{(
 
 $$w_2(z) = \sum_{k=1}^{\infty}\Gamma\!\left(\tfrac{2k-1}{2}\right)\Psi\!\left(\tfrac{2k-1}{2}\right)\frac{(\sqrt2 z)^{2k-1}}{(2k-1)!},$$
 
-where $\Gamma$ is the gamma function and $\Psi$ the digamma function. Both are in the rescaled time, so we divide
-$\mathbb{E}[T]$ by $\alpha$ and $\mathbb{V}[T]$ by $\alpha^2$ to get sessions.
+where $\Gamma$ is the gamma function and $\Psi(x) = \psi(x) - \psi(1)$, with $\psi$ the digamma function. One thing to be careful
+about here: Bertram defines $\Psi$ as the digamma shifted by $\psi(1)$, not the plain digamma. If you use the plain digamma the
+variance comes out 7-22% too high, which is how we first got it wrong. The printed equation also has two small typos: it
+says $w_2(m)$ where it means $w_2(\bar m)$, and $\sqrt2\,x$ where it means $\sqrt2\,z$.
 
-To check these we simulate trades straight from the OU process and compare. The mean lines up with Bertram's formula
-(Table T1). The variance was more interesting. Bertram doesn't give any numbers of his own, so all we can do is compare
-his formula with our simulated trades:
+To check these we simulate trades straight from the OU process and compare. The mean lines up with the formula (Table T1),
+and so does the standard deviation:
 
 | half-life | $\bar m$ | Bertram's formula | simulated |
 |---|---|---|---|
-| 20 | 0.25 | 45.9 | 39.3 ± 0.4 |
-| 20 | 0.5 | 68.2 | 58.7 ± 0.7 |
-| 20 | 1 | 118.3 | 104.8 ± 1.2 |
-| 20 | 1.5 | 210.5 | 196.8 ± 2.2 |
-| 60 | 0.25 | 137.4 | 114.8 ± 1.3 |
-| 60 | 0.5 | 203.9 | 166.9 ± 1.9 |
-| 60 | 1 | 353.8 | 318.9 ± 3.6 |
-| 60 | 1.5 | 629.8 | 584.3 ± 6.5 |
+| 20 | 0.25 | 38.8 | 39.3 ± 0.4 |
+| 20 | 0.5 | 58.3 | 58.7 ± 0.7 |
+| 20 | 1 | 105.4 | 104.8 ± 1.2 |
+| 20 | 1.5 | 196.9 | 196.8 ± 2.2 |
+| 60 | 0.25 | 116.0 | 114.8 ± 1.3 |
+| 60 | 0.5 | 174.3 | 166.9 ± 1.9 |
+| 60 | 1 | 315.4 | 318.9 ± 3.6 |
+| 60 | 1.5 | 588.9 | 584.3 ± 6.5 |
 
 *Standard deviation of the trade length in sessions (Table T3), 4000 simulated trades per row.*
-
-As printed, the formula comes out 7-22% too high. When we swap $\Psi$ for $\Psi - \Psi(1)$, which is the same as adding
-Euler's constant $\gamma \approx 0.577$ to the digamma, it lands within about 2% of the simulation in every row but one (4%).
-So we use that version from here on. The printed equation also has two small typos: it says $w_2(m)$ where it should be
-$w_2(\bar m)$, and $\sqrt2\,x$ where it should be $\sqrt2\,z$.
-
-## Bertram's Figure 1
-
-Bertram's Figure 1 plots $\mathbb{E}[T]$ and $\mathbb{V}[T]$ over a grid of entry levels $a$ and exit levels $m$, using
-$\alpha = 180.967$, $\eta = 0.1538$ and $c = 0.001$. We ran the same thing.
-
-![Bertram's Figure 1 reproduced](../results/replication/figures/F8_bertram_fig1.png)
-
-The shape matches his. The trade is longest, and the most variable, when the band is widest ($a = -0.02$, $m = 0.02$),
-both surfaces drop off fast as either level moves toward zero, and both are zero when $a \ge m$ since there is no trade.
-
-The heights don't match exactly. Our peak is $\mathbb{E}[T] = 0.30$ and $\mathbb{V}[T] = 0.039$, while his axes go up to
-about 1 and 0.45. But the ratio $\mathbb{V}/\mathbb{E}^2$ is the same (0.43 for us, about 0.45 for him), and if we scale
-the levels up by 1.22 we get both of his corner values ($\mathbb{E} = 1.0$, $\mathbb{V} = 0.47$). So the formulas agree with
-his figure. The paper just doesn't say how he converted $a, m$ into $\bar a, \bar m$ for this plot. We stick with
-$\bar m = m\sqrt{2\alpha}/\eta$, since that is the one where his $\mathbb{E}[T]$ matches our simulations exactly.
 
 # Return per unit time
 
 Once we have the trade length, the return is pretty straightforward. Every trade makes the move from entry to exit minus
-the cost, $r = m - a - c$, and it takes a random amount of time $T$. Over a long stretch we fit in about $t / \mathbb{E}[T]$
-trades, so the expected return and the variance of the return per unit time are
+the cost, $r = m - a - c$, and it takes a random amount of time $T$. Since the trades are independent, the number of trades
+per unit time is a renewal process, and Bertram uses the renewal results $\mathbb{E}[1/T] \approx 1/\mathbb{E}[T]$ and
+$\mathbb{V}[1/T] \approx \mathbb{V}[T]/\mathbb{E}[T]^3$ to get the expected return and the variance of the return per unit time,
 
-$$\mu = \mathbb{E}[\text{Return}] = \frac{m - a - c}{\mathbb{E}[T]}, \qquad
-\sigma^2 = \mathbb{V}[\text{Return}] = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
+$$\mu = \frac{m - a - c}{\mathbb{E}[T]}, \qquad \sigma^2 = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
 
 The variance is there because the trades don't all take the same amount of time. The more irregular they are, the more
 our return over any given period bounces around $\mu$.
 
-In code all four of these are only a few lines each (the real versions are in `src/project/models.py`):
+In code all of this is only a few lines (the real versions are in `src/project/models.py`):
 
 ```python
 def bar(level, alpha, eta):                      # Bertram's rescaled level
@@ -165,7 +145,7 @@ def V_return(a, m, c, alpha, eta):               # variance of return per unit t
 To check these we simulate 20,000 trades, string them together into one long timeline, and cut it into blocks about 40
 trades long. In each block the return is just $r$ times the number of trades that finished, so the mean and variance of
 that, divided by the block length, should give us $\mu$ and $\sigma^2$. We also tried some uneven bands ($a \neq -m$), since
-Bertram's formulas work for any $a < m$. This is with a half-life of 20 sessions, $s = 1$ and $c = 0.1$ (Table T5):
+the formulas work for any $a < m$. This is with a half-life of 20 sessions, $s = 1$ and $c = 0.1$ (Table T6):
 
 | $a$ | $m$ | $\mathbb{E}[\text{Return}]$, formula | simulated | $\mathbb{V}[\text{Return}]$, formula | simulated |
 |---|---|---|---|---|---|
@@ -174,12 +154,84 @@ Bertram's formulas work for any $a < m$. This is with a half-life of 20 sessions
 | -1 | 0.5 | 0.0113 | 0.0113 | 0.0075 | 0.0079 |
 | -0.25 | 1 | 0.0110 | 0.0109 | 0.0073 | 0.0069 |
 
-And the same thing over a range of bands, so we can see the whole curve:
+And over a range of bands:
 
 ![Expected return and variance of return](../results/replication/figures/F9_return_mean_variance.png)
 
-The simulated points sit on Bertram's curves. The expected return has a clear peak around $m \approx 0.54$, which is the
-optimal band from before: go narrower and the cost eats the profit, go wider and we wait too long between trades. The
-variance keeps growing as the band gets wider. The means agree to within about 2% and the variances to within their
-sampling error (about 6% with 500 blocks). We had to check the barrier finely here, every 0.001 sessions. With a coarser
-step the simulated trades come out a bit too long, the same effect as in Table T1b.
+The simulated points sit on the curves. The expected return peaks around $m \approx 0.54$: go narrower and the cost eats the
+profit, go wider and we wait too long between trades. The variance keeps growing as the band widens.
+
+# Optimal strategies
+
+**Maximum expected return.** Bertram sets $\partial\mu/\partial a = \partial\mu/\partial m = 0$ and shows this forces $m = -a$, so the
+best bands are symmetric around the mean. The optimal entry $a$ then solves
+
+$$e^{\alpha a^2/\eta^2}(2a + c) - \eta\sqrt{\pi/\alpha}\,\operatorname{Erfi}\!\left(a\sqrt\alpha/\eta\right) = 0,$$
+
+which we solve numerically. He also gives a Taylor approximation of this (his eq. 14), which we implemented too.
+
+**Maximum Sharpe ratio.** He defines the Sharpe ratio as $S = (\mu - r^*)/\sigma$ with $r^* = r_f/\mathbb{E}[T]$, so the risk-free rate is
+counted over the same time as one trade. This also forces $m = -a$, and we just maximise $S$ over $a$ numerically.
+
+Bertram illustrates both with a real example from his earlier paper, a synthetic asset built from ANZ.AX and ANZ.NZ, with
+$\alpha = 180.9670$ and $\eta = 0.1538$. His Tables 1 and 2 give exact numbers, so this is the cleanest test we have. Here are
+his numbers next to ours:
+
+| $c$ | $a$ (paper) | $a$ (ours) | $a^{approx}$ (paper) | $a^{approx}$ (ours) | $\mu^*$ (paper) | $\mu^*$ (ours) |
+|---|---|---|---|---|---|---|
+| 0.001 | -0.0047200 | -0.0047200 | -0.0048800 | -0.0048800 | 0.49236 | 0.49236 |
+| 0.002 | -0.0060200 | -0.0060200 | -0.0063500 | -0.0063500 | 0.44219 | 0.44219 |
+| 0.003 | -0.0069800 | -0.0069800 | -0.0074900 | -0.0074900 | 0.40214 | 0.40214 |
+| 0.004 | -0.0077700 | -0.0077700 | -0.0084700 | -0.0084700 | 0.36797 | 0.36797 |
+| 0.005 | -0.0084500 | -0.0084500 | -0.0093500 | -0.0093500 | 0.33790 | 0.33790 |
+| 0.006 | -0.0090700 | -0.0090700 | -0.0101800 | -0.0101800 | 0.31095 | 0.31095 |
+| 0.015 | -0.0133700 | -0.0133700 | -0.0165900 | -0.0165900 | 0.14860 | 0.14860 |
+| 0.0175 | -0.0143900 | -0.0143900 | -0.0182700 | -0.0182700 | 0.11961 | 0.11961 |
+| 0.02 | -0.0153900 | -0.0153900 | -0.0199300 | -0.0199300 | 0.09536 | 0.09536 |
+
+*Bertram's Table 1, maximum expected return (our Table T4).*
+
+| $r_f$ | $a$ (paper) | $a$ (ours) | $S^*$ (paper) | $S^*$ (ours) | $\mu$ (paper) | $\mu$ (ours) | $\sigma^2$ (paper) | $\sigma^2$ (ours) |
+|---|---|---|---|---|---|---|---|---|
+| 0.001 | -0.0046100 | -0.0046100 | 9.2824 | 9.2824 | 0.49231 | 0.49231 | 0.0021700 | 0.0021700 |
+| 0.002 | -0.0058600 | -0.0058600 | 8.1947 | 8.1947 | 0.48757 | 0.48757 | 0.0023400 | 0.0023400 |
+| 0.003 | -0.0068000 | -0.0068000 | 7.3497 | 7.3497 | 0.47782 | 0.47782 | 0.0024500 | 0.0024500 |
+| 0.004 | -0.0076000 | -0.0076000 | 6.6449 | 6.6449 | 0.46638 | 0.46638 | 0.0025400 | 0.0025400 |
+| 0.005 | -0.0083100 | -0.0083100 | 6.0371 | 6.0371 | 0.45405 | 0.45405 | 0.0026200 | 0.0026200 |
+| 0.006 | -0.0089700 | -0.0089700 | 5.5027 | 5.5027 | 0.44115 | 0.44115 | 0.0026800 | 0.0026800 |
+| 0.015 | -0.0138000 | -0.0138000 | 2.5102 | 2.5102 | 0.31271 | 0.31271 | 0.0029500 | 0.0029500 |
+| 0.0175 | -0.0150000 | -0.0150000 | 2.0220 | 2.0220 | 0.27554 | 0.27554 | 0.0029200 | 0.0029200 |
+| 0.02 | -0.0161800 | -0.0161800 | 1.6249 | 1.6249 | 0.23890 | 0.23890 | 0.0028400 | 0.0028400 |
+
+*Bertram's Table 2, maximum Sharpe ratio with $c = 0.001$ (our Table T5).*
+
+Every number matches to the precision he prints. The only differences are in the last digit of two entries
+($-0.0133724$ vs $-0.0133720$, for example), which is rounding.
+
+# Bertram's figures
+
+We also redrew his five figures with the same parameters.
+
+![Figure 1](../results/replication/figures/B1_trade_length.png)
+
+*His Figure 1, the expected value and variance of the trade length. The shape matches, but his E[T] axis goes up to about 1,
+while his own eq. (9) gives 0.30 at the widest band, which is what we plot. Since his formulas reproduce his tables exactly,
+we think the scale on that plot is off rather than the formula.*
+
+![Figure 2](../results/replication/figures/B2_return.png)
+
+*His Figure 2, the expected return and the variance of the return. The expected return peaks near 0.5 at narrow symmetric
+bands, and the variance has the two-humped shape symmetric around $m = -a$ that he points out.*
+
+![Figure 3](../results/replication/figures/B3_sharpe.png)
+
+*His Figure 3, the Sharpe ratio with $r_f = 0.01$, peaking a bit under 4.*
+
+![Figure 4](../results/replication/figures/B4_optimal_entry_vs_cost.png)
+
+*His Figure 4. The optimal entry moves further out as costs go up, and the Taylor approximation (dashed) drifts away from the
+exact solution for larger costs.*
+
+![Figure 5](../results/replication/figures/B5_sharpe_vs_riskfree.png)
+
+*His Figure 5. As the risk-free rate goes up we have to wait for bigger deviations, and the best Sharpe ratio falls off fast.*

@@ -58,30 +58,52 @@ def step3_optimal_band():
 
 
 def step4_variance():
-    """Bertram's variance of the trade length: as printed, and with Psi -> Psi - Psi(1), against simulated trades.
-    Bars are levels in units of s (mbar = m sqrt(2 alpha) / eta); his time unit is 1 / alpha."""
+    """Bertram's variance of the trade length (eq. 10, with his Psi = psi - psi(1)) against simulated trades."""
     rows = []
     for kappa in R["kappas"]:
         for j, m in enumerate(R["m_grid"]):
             T = M.cycle_times(kappa, S, m * S, 0.0025, N, SEED + 50 + j)
-            rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m,
-                             sd_bertram_printed=np.sqrt(M.bertram_variance(-m, m, corrected=False)) / kappa,
-                             sd_bertram_corrected=np.sqrt(M.bertram_variance(-m, m)) / kappa,
+            rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m, sd_formula=np.sqrt(M.bertram_variance(-m, m)) / kappa,
                              sd_simulated=T.std(), se=T.std() / np.sqrt(2 * N)))
     return pd.DataFrame(rows)
 
 
-def step5_sharpe_band(c=0.1 * S):
-    """The band that maximises the Sharpe ratio, for several risk-free rates, next to the return-maximising band."""
+ALPHA, ETA = 180.9670, 0.1538            # Bertram's example (ANZ.AX / ANZ.NZ), used in his Tables 1-2 and Figures 1-5
+PAPER_T1 = [(0.001, -0.0047152, -0.0048750, 0.49236, 0.492250), (0.002, -0.0060232, -0.0063549, 0.44219, 0.441760),
+            (0.003, -0.0069778, -0.0074910, 0.40214, 0.401160), (0.004, -0.0077651, -0.0084682, 0.36797, 0.366200),
+            (0.005, -0.0084523, -0.0093531, 0.33790, 0.335130), (0.006, -0.0090721, -0.0101780, 0.31095, 0.306960),
+            (0.015, -0.0133720, -0.0165920, 0.14860, 0.127780), (0.0175, -0.0143940, -0.0182670, 0.11961, 0.094441),
+            (0.020, -0.0153880, -0.0199340, 0.09536, 0.067177)]
+PAPER_T2 = [(0.001, -0.0046075, 9.2824, 0.49231, 0.0021698), (0.002, -0.0058600, 8.1947, 0.48757, 0.0023423),
+            (0.003, -0.0068033, 7.3497, 0.47782, 0.0024544), (0.004, -0.0076014, 6.6449, 0.46638, 0.0025421),
+            (0.005, -0.0083134, 6.0371, 0.45405, 0.0026159), (0.006, -0.0089681, 5.5027, 0.44115, 0.0026800),
+            (0.015, -0.0138010, 2.5102, 0.31271, 0.0029518), (0.0175, -0.0150020, 2.0220, 0.27554, 0.0029215),
+            (0.020, -0.0161780, 1.6249, 0.23890, 0.0028357)]
+
+
+def step5_bertram_table1():
+    """Bertram's Table 1: optimal entry a (eq. 13), its approximation (eq. 14) and the maximum expected return, per cost c."""
     rows = []
-    for rf in (0.0, 0.0005, 0.001, 0.002):
-        m = M.m_star_sharpe(K20, S, c, rf)
-        rows.append(dict(rf_per_session=rf, m_star_sharpe=m, m_star_return=float(M.m_star(S, c)),
-                         sharpe_at_optimum=M.sharpe(m, K20, S, c, rf)))
+    for c, a_p, ap_p, mu_p, mup_p in PAPER_T1:
+        a, ap = M.optimal_entry(c, ALPHA, ETA), M.optimal_entry_approx(c, ALPHA, ETA)
+        rows.append(dict(c=c, a_paper=a_p, a_ours=a, a_approx_paper=ap_p, a_approx_ours=ap,
+                         mu_paper=mu_p, mu_ours=M.return_mean(a, -a, c, ALPHA, ETA),
+                         mu_approx_paper=mup_p, mu_approx_ours=M.return_mean(ap, -ap, c, ALPHA, ETA)))
     return pd.DataFrame(rows)
 
 
-def step6_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=20_000, dt=0.001):
+def step6_bertram_table2(c=0.001):
+    """Bertram's Table 2: the Sharpe-maximising entry a (eq. 16), S*, mu and sigma^2, per risk-free rate rf."""
+    rows = []
+    for rf, a_p, S_p, mu_p, v_p in PAPER_T2:
+        a = M.optimal_sharpe_entry(c, rf, ALPHA, ETA)
+        rows.append(dict(rf=rf, a_paper=a_p, a_ours=a, S_paper=S_p, S_ours=M.sharpe(a, -a, c, rf, ALPHA, ETA),
+                         mu_paper=mu_p, mu_ours=M.return_mean(a, -a, c, ALPHA, ETA),
+                         var_paper=v_p, var_ours=M.return_var(a, -a, c, ALPHA, ETA)))
+    return pd.DataFrame(rows)
+
+
+def step7_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=20_000, dt=0.001):
     """E[Return] and V[Return] per unit time against simulation. Simulated trades are strung together; over blocks of
     length L the return is r times the number of completed trades, so mean / L -> E[Return] and variance / L -> V[Return]."""
     rows = []
@@ -134,28 +156,56 @@ def figure_parameter_grid(rng, T=750, dt=1e-2):
     P.save(fig, paths.REPL_F / "F7_ou_alpha_nu_grid.png")
 
 
-def figure_bertram_fig1(alpha=180.9670, eta=0.1538, n=41):
-    """Bertram's Figure 1: E[T] and V[T] over entry a and exit m in [-0.02, 0.02] (zero where a >= m), his parameters.
-    Levels are rescaled as bar = level * sqrt(2 alpha) / eta and time by 1 / alpha."""
-    from scipy.special import erfi
+def surfaces(name, panels, n=41):
+    """Surface plots over entry a and exit m in [-0.02, 0.02], laid out as in Bertram's figures (zero where there is no trade)."""
     grid = np.linspace(-0.02, 0.02, n)
-    m, a = np.meshgrid(grid, grid, indexing="ij")
-    scale = np.sqrt(2 * alpha) / eta
-    E = np.where(a < m, np.pi * (erfi(m * scale / np.sqrt(2)) - erfi(a * scale / np.sqrt(2))) / alpha, 0.0)
-    V = np.zeros_like(E)
-    for i in range(n):
-        for j in range(n):
-            if a[i, j] < m[i, j]:
-                V[i, j] = M.bertram_variance(a[i, j] * scale, m[i, j] * scale) / alpha ** 2
-    fig = P.plt.figure(figsize=(8, 8))
-    for k, (Z, name) in enumerate(((E, "E[Trade Length]"), (V, "V[Trade Length]"))):
-        ax = fig.add_subplot(2, 1, k + 1, projection="3d")
-        ax.plot_surface(a, m, Z, cmap="Greys", edgecolor="k", linewidth=0.2)    # axes laid out as in Bertram's figure
-        ax.set(xlabel="a", ylabel="m", zlabel=name[0] + "[T]", title=name)
+    a, m = np.meshgrid(grid, grid, indexing="ij")
+    fig = P.plt.figure(figsize=(8, 4 * len(panels)))
+    for k, (title, f, zlabel) in enumerate(panels):
+        Z = np.array([[f(a[i, j], m[i, j]) for j in range(n)] for i in range(n)])
+        ax = fig.add_subplot(len(panels), 1, k + 1, projection="3d")
+        ax.plot_surface(a, m, Z, cmap="Greys", edgecolor="k", linewidth=0.2)
+        ax.set(xlabel="a", ylabel="m", zlabel=zlabel, title=title)
         ax.view_init(elev=22, azim=-135)
-    fig.suptitle(f"F8: Bertram's Fig. 1 reproduced (alpha = {alpha}, eta = {eta}, c = 0.001)")
-    P.save(fig, paths.REPL_F / "F8_bertram_fig1.png")
-    return E.max(), V.max()
+    P.save(fig, paths.REPL_F / f"{name}.png")
+
+
+def figure_bertram_1_to_3(c=0.001, rf=0.01):
+    """Bertram's Figures 1-3: E[T] and V[T]; E[Return] and V[Return]; the Sharpe ratio (returns only where m - a > c)."""
+    on = lambda a, m: a < m
+    pays = lambda a, m: m - a > c
+    surfaces("B1_trade_length", [
+        ("E[Trade Length]", lambda a, m: M.trade_length_mean(a, m, ALPHA, ETA) if on(a, m) else 0.0, "E[T]"),
+        ("V[Trade Length]", lambda a, m: M.trade_length_var(a, m, ALPHA, ETA) if on(a, m) else 0.0, "V[T]")])
+    surfaces("B2_return", [
+        ("E[Return]", lambda a, m: M.return_mean(a, m, c, ALPHA, ETA) if pays(a, m) else 0.0, "mu(a,m,c)"),
+        ("V[Return]", lambda a, m: M.return_var(a, m, c, ALPHA, ETA) if pays(a, m) else 0.0, "sigma^2(a,m,c)")])
+    surfaces("B3_sharpe", [
+        ("Sharpe Ratio", lambda a, m: max(M.sharpe(a, m, c, rf, ALPHA, ETA), 0.0) if pays(a, m) else 0.0, "S(a,m,c,r)")])
+
+
+def figure_bertram_4_and_5(c=0.001):
+    """Bertram's Figure 4 (optimal entry and maximum E[Return] vs cost, exact and approximate) and Figure 5 (Sharpe vs rf)."""
+    cs = np.linspace(1e-5, 0.01, 200)
+    a, ap = [M.optimal_entry(x, ALPHA, ETA) for x in cs], [M.optimal_entry_approx(x, ALPHA, ETA) for x in cs]
+    fig, ax = P.axes(2, w=6)
+    ax[0].plot(cs, a, "k", label="numerical, eq. 13")
+    ax[0].plot(cs, ap, "k--", label="approximation, eq. 14")
+    ax[0].set(xlabel="c", ylabel="a", title="Optimal Trade Entry vs Trans. Costs")
+    ax[1].plot(cs, [M.return_mean(x, -x, y, ALPHA, ETA) for x, y in zip(a, cs)], "k", label="numerical")
+    ax[1].plot(cs, [M.return_mean(x, -x, y, ALPHA, ETA) for x, y in zip(ap, cs)], "k--", label="approximation")
+    ax[1].set(xlabel="c", ylabel="mu*(a,c)", title="Max E[Return] vs Trans. Costs")
+    for x in ax:
+        x.legend(fontsize=8)
+    P.save(fig, paths.REPL_F / "B4_optimal_entry_vs_cost.png")
+    rfs = np.linspace(0.0005, 0.05, 150)
+    a = [M.optimal_sharpe_entry(c, r, ALPHA, ETA) for r in rfs]
+    fig, ax = P.axes(2, w=6)
+    ax[0].plot(rfs, a, "k")
+    ax[0].set(xlabel="rf", ylabel="a", title="Optimal Trade Entry vs Risk-free Rate")
+    ax[1].plot(rfs, [M.sharpe(x, -x, c, r, ALPHA, ETA) for x, r in zip(a, rfs)], "k")
+    ax[1].set(xlabel="rf", ylabel="S*(a,c,r)", title="Max Sharpe Ratio vs Risk-free Rate")
+    P.save(fig, paths.REPL_F / "B5_sharpe_vs_riskfree.png")
 
 
 def figure_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=8_000, dt=0.001):
@@ -207,18 +257,6 @@ def figure_bertram(T1):
     for a in ax:
         a.legend(fontsize=8)
     P.save(fig, paths.REPL_F / "F1_F3_bertram.png")
-
-
-def figure_sharpe(c=0.1 * S):
-    """F4: Sharpe ratio against the band for three risk-free rates."""
-    fig, ax = P.axes(1)
-    m = np.linspace(0.06, 2.5, 120)
-    for rf in (0.0, 0.001, 0.002):
-        ax.plot(m, [M.sharpe(b * S, K20, S, c, rf) for b in m], label=f"rf = {rf} per session")
-    ax.axvline(float(M.m_star(S, c)), ls=":", color="k", lw=0.8, label="return-maximising m*")
-    ax.set(xlabel="m / s", ylabel="Sharpe per unit time", title=f"F4: Sharpe vs band (c = {c} s, half-life 20)")
-    ax.legend(fontsize=8)
-    P.save(fig, paths.REPL_F / "F4_sharpe.png")
 
 
 def figure_strategy(rng, c=0.1 * S):
@@ -275,27 +313,29 @@ def figure_theory_vs_simulation(T1, T1b):
 if __name__ == "__main__":
     paths.ensure()
     rng = np.random.default_rng(SEED)
-    print("Step 1: expected cycle time, formula vs simulation")
+    print("Step 1: expected trade length, formula vs simulation")
     T1 = step1_cycle_time()
     save_table("T1_cycle_time", T1)
     print("Step 2: the remaining gap vanishes as the simulation step shrinks")
     T1b = step2_convergence()
     save_table("T1b_cycle_time_convergence", T1b)
-    print("Step 3: optimal band m* vs cost, three independent solutions")
+    print("Step 3: optimal band vs cost, three independent solutions")
     save_table("T2_m_star_vs_cost", step3_optimal_band())
-    print("Step 4: variance of the cycle time")
-    save_table("T3_cycle_time_variance", step4_variance())
-    print("Step 5: Sharpe-maximising band")
-    save_table("T4_m_star_sharpe", step5_sharpe_band())
-    print("Step 6: expected return and variance of return per unit time")
-    save_table("T5_return_mean_variance", step6_returns())
-    print("Figures F0-F6")
+    print("Step 4: variance of the trade length, formula vs simulation")
+    save_table("T3_trade_length_variance", step4_variance())
+    print("Step 5: Bertram's Table 1 (maximum expected return)")
+    save_table("T4_bertram_table1", step5_bertram_table1())
+    print("Step 6: Bertram's Table 2 (maximum Sharpe ratio)")
+    save_table("T5_bertram_table2", step6_bertram_table2())
+    print("Step 7: expected return and variance of return, formula vs simulation")
+    save_table("T6_return_mean_variance", step7_returns())
+    print("Figures")
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)
-    figure_returns()
-    print('F8 corner values (E[T], V[T]):', [round(v, 3) for v in figure_bertram_fig1()])
-    figure_bertram(T1)
-    figure_sharpe()
     figure_strategy(rng)
+    figure_bertram(T1)
     figure_theory_vs_simulation(T1, T1b)
+    figure_returns()
+    figure_bertram_1_to_3()
+    figure_bertram_4_and_5()
     print(f"done: tables in {paths.REPL_T}, figures in {paths.REPL_F}")

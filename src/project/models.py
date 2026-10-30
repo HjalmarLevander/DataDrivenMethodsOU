@@ -134,21 +134,6 @@ def posterior_draws(x, n, rng, s_dev=None):
     return k, s, centre
 
 
-# ---------------------------------------------------------------- Sharpe ratio (Bertram)
-def sharpe(m, kappa, s, c, rf=0.0):
-    """Bertram's Sharpe ratio of the strategy: (mu - rf) / sigma per unit time, with
-    mu = (2m - c) / E[T] and sigma^2 = (2m - c)^2 Var[T] / E[T]^3."""
-    ET = expected_cycle_time(m, kappa, s)
-    VT = bertram_variance(-m / s, m / s) / kappa ** 2
-    mu = (2 * m - c) / ET
-    return (mu - rf) / ((2 * m - c) * np.sqrt(VT / ET ** 3))
-
-
-def m_star_sharpe(kappa, s, c, rf=0.0):
-    grid = np.linspace(c / 2 + 1e-3 * s, 3 * s, 300)
-    return grid[np.argmax([sharpe(m, kappa, s, c, rf) for m in grid])]
-
-
 # ---------------------------------------------------------------- the report's step-by-step construction
 def brownian(T, w0=0.0, dt=1e-2, rng=None):
     """Brownian motion on [0, T]: independent Gaussian increments dW ~ N(0, dt), accumulated."""
@@ -173,22 +158,20 @@ def _series(z, j):
     return np.exp(gammaln(j / 2) + j * np.log(np.sqrt(2) * abs(z)) - gammaln(j + 1)) * np.sign(z) ** j
 
 
-def bertram_variance(abar, mbar, corrected=True, K=160):
-    """Bertram's V[T] for the full trade a -> m -> a, in dimensionless time (multiply by 1/alpha^2):
-        V = w1(mbar) - w1(abar) - w2(mbar) + w2(abar),  bars = level * sqrt(2 alpha) / eta = level / s.
-    As printed, w2 uses the digamma Psi; corrected=True uses Psi - Psi(1) (Euler's constant added), which
-    matches simulation (scripts/03_replicate.py, step 4); the printed version does not."""
+def bertram_variance(abar, mbar, K=160):
+    """Bertram's V[T] for the full trade a -> m -> a, in dimensionless time (divide by alpha^2 for real time):
+        V = w1(mbar) - w1(abar) - w2(mbar) + w2(abar),  bars = level * sqrt(2 alpha) / eta,
+    with Psi(x) = psi(x) - psi(1) as Bertram defines it (psi = digamma)."""
     from scipy.special import digamma
     k = np.arange(1, K + 1)
     j = 2 * np.arange(1, K // 2) - 1
-    shift = digamma(1.0) if corrected else 0.0
 
     def w1(z):
         t = _series(z, k)
         return (0.5 * t.sum()) ** 2 - (0.5 * ((-1.0) ** k * t).sum()) ** 2
 
     def w2(z):
-        return (_series(z, j) * (digamma(j / 2) - shift)).sum()
+        return (_series(z, j) * (digamma(j / 2) - digamma(1.0))).sum()
 
     return w1(mbar) - w1(abar) - w2(mbar) + w2(abar)
 
@@ -206,7 +189,7 @@ def trade_length_mean(a, m, alpha, eta):
 
 
 def trade_length_var(a, m, alpha, eta):
-    """V[T] = w1(mbar) - w1(abar) - w2(mbar) + w2(abar), divided by alpha^2 (Psi -> Psi - Psi(1), see report)."""
+    """V[T] = w1(mbar) - w1(abar) - w2(mbar) + w2(abar), divided by alpha^2 (Bertram eq. 10)."""
     return bertram_variance(bars(a, alpha, eta), bars(m, alpha, eta)) / alpha ** 2
 
 
@@ -237,3 +220,32 @@ def trade_times(alpha, eta, a, m, dt, n_trades, seed):
             out[k] = t
             k, t, going_up, x = k + 1, 0.0, True, a
     return out
+
+
+# ---------------------------------------------------------------- Bertram's optimal strategies (section 3)
+def optimal_entry(c, alpha, eta):
+    """Eq. (13): the a < 0 solving e^(alpha a^2 / eta^2) (2a + c) = eta sqrt(pi / alpha) Erfi(a sqrt(alpha) / eta); exit m = -a."""
+    from scipy.optimize import brentq
+    k = np.sqrt(alpha) / eta
+    return brentq(lambda a: np.exp((a * k) ** 2) * (2 * a + c) - eta * np.sqrt(np.pi / alpha) * erfi(a * k), -10 / k, -1e-12)
+
+
+def optimal_entry_approx(c, alpha, eta):
+    """Eq. (14): third-order Taylor approximation of eq. (13), valid for small a sqrt(alpha) / eta."""
+    A = (c ** 3 * alpha ** 3 + 24 * c * alpha ** 2 * eta ** 2
+         - 4 * np.sqrt(3 * c ** 4 * alpha ** 5 * eta ** 2 + 36 * c ** 2 * alpha ** 4 * eta ** 4) + 0j) ** (1 / 3)
+    return (-c / 4 - c ** 2 * alpha / (4 * A) - A / (4 * alpha)).real
+
+
+def sharpe(a, m, c, rf, alpha, eta):
+    """Eq. (15): S = (mu - r*) / sigma with r* = rf / E[T], i.e. (m - a - c - rf) sqrt(E[T] / ((m - a - c)^2 V[T]))."""
+    return (m - a - c - rf) * np.sqrt(trade_length_mean(a, m, alpha, eta) / ((m - a - c) ** 2 * trade_length_var(a, m, alpha, eta)))
+
+
+def optimal_sharpe_entry(c, rf, alpha, eta):
+    """Maximise eq. (16): the symmetric band a < 0, m = -a, with the highest Sharpe ratio."""
+    from scipy.optimize import minimize_scalar
+    s = eta / np.sqrt(2 * alpha)
+    r = minimize_scalar(lambda a: -sharpe(a, -a, c, rf, alpha, eta), bounds=(-6 * s, -(c / 2) * 1.0001),
+                        method="bounded", options={"xatol": 1e-12})
+    return r.x

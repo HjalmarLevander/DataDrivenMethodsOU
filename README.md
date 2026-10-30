@@ -22,7 +22,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
 # 3. reproduce Bertram (2010) and run the checks
-python scripts/03_replicate.py       # or: make replicate      (about 20 seconds)
+python scripts/03_replicate.py       # or: make replicate      (about 8 minutes; the return checks simulate fine-grained trades)
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 ```
 
@@ -53,7 +53,7 @@ All logic lives in `src/project/`; the scripts only call it. `models.py` holds B
 | (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the small excess of simulated over theoretical time is discrete monitoring of the barrier: it vanishes as the step shrinks (+11% at dt 0.04 -> -1.4% +- 1.6% at dt 0.0006) |
 | Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
 | m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
-| Variance of the trade length and the Sharpe-maximising band | `T3_cycle_time_variance.csv`, `T4_m_star_sharpe.csv`, figure F4 | Bertram's closed form vs simulation: the printed formula is 7-22% off; with Psi -> Psi - Psi(1) it matches (within about 2%) |
+| Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |
 | (all of the above, with figures and full tables) | `report/replication_walkthrough.md` | visual walkthrough: data process, how the OU is built, theory vs simulation side by side |
 | Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary; see `report/phase1.md` |
 

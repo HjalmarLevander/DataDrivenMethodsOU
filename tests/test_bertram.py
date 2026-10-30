@@ -28,11 +28,21 @@ def test_mle_and_posterior_recover_ou():
     kd, sd, md = M.posterior_draws(x[:500], 400, rng); assert np.quantile(md, 0.02) < 5 < np.quantile(md, 0.98)
 
 
-def test_bertram_variance_corrected_matches_simulation():
+def test_bertram_variance_matches_simulation():
     k = np.log(2) / 20
     T = M.cycle_times(k, 1.0, 0.5, 0.0025, 4000, 2)
     assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5)) / k / T.std() - 1) < 0.05
-    assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5, corrected=False)) / k / T.std() - 1) > 0.1
+
+
+def test_bertram_tables_reproduce():
+    """Rows of Bertram's Tables 1 and 2 (alpha 180.967, eta 0.1538) to the printed precision."""
+    al, eta = 180.9670, 0.1538
+    a = M.optimal_entry(0.001, al, eta)
+    assert round(a, 7) == -0.0047152 and round(M.return_mean(a, -a, 0.001, al, eta), 5) == 0.49236
+    assert round(M.optimal_entry_approx(0.002, al, eta), 7) == -0.0063549
+    a = M.optimal_sharpe_entry(0.001, 0.005, al, eta)
+    assert round(a, 7) == -0.0083134 and round(M.sharpe(a, -a, 0.001, 0.005, al, eta), 4) == 6.0371
+    assert round(M.return_var(a, -a, 0.001, al, eta), 7) == 0.0026159
 
 
 def test_return_mean_is_the_rate_for_symmetric_bands():
