@@ -169,3 +169,20 @@ def sharpe(m, kappa, s, c, rf=0.0):
 def m_star_sharpe(kappa, s, c, rf=0.0):
     grid = np.linspace(c / 2 + 1e-3 * s, 3 * s, 300)
     return grid[np.argmax([sharpe(m, kappa, s, c, rf) for m in grid])]
+
+
+# ---------------------------------------------------------------- the report's step-by-step construction
+def brownian(T, w0=0.0, dt=1e-2, rng=None):
+    """Brownian motion on [0, T]: independent Gaussian increments dW ~ N(0, dt), accumulated."""
+    rng = rng or np.random.default_rng()
+    dW = rng.normal(0.0, np.sqrt(dt), int(T / dt))
+    return w0 + np.concatenate([[0.0], np.cumsum(dW)])
+
+
+def ou_from_brownian(W, alpha, nu, x0=0.0, dt=1e-2):
+    """Euler steps of dX = -alpha X dt + nu dW, driven by a given Brownian path W."""
+    x = np.empty(len(W))
+    x[0] = x0
+    for t in range(1, len(W)):
+        x[t] = x[t - 1] - alpha * x[t - 1] * dt + nu * (W[t] - W[t - 1])
+    return x

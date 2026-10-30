@@ -101,6 +101,22 @@ def figure_building_the_ou(rng):
     P.save(fig, paths.REPL_F / "F0_building_the_ou.png")
 
 
+def figure_parameter_grid(rng, T=750, dt=1e-2):
+    """F7: OU paths in Bertram's notation, built as in the report: one Brownian path W, then Euler steps of
+    dX = -alpha X dt + nu dW for a grid of alpha (colours) and nu (panels). Same W everywhere, so only the parameters differ."""
+    W = M.brownian(T, dt=dt, rng=rng)
+    t = np.arange(len(W)) * dt
+    fig, ax = P.axes(3, w=4.2, h=3.2)
+    for j, nu in enumerate((0.05, 0.1, 0.2)):
+        for alpha in (0.01, 0.035, 0.14):
+            ax[j].plot(t, M.ou_from_brownian(W, alpha, nu, dt=dt), lw=0.8,
+                       label=f"alpha = {alpha} (half-life {np.log(2) / alpha:.0f})")
+        ax[j].set(title=f"nu = {nu}", xlabel="time (sessions)", ylim=(-2.2, 2.2))
+    ax[0].set_ylabel("X (log price)")
+    ax[0].legend(fontsize=7)
+    P.save(fig, paths.REPL_F / "F7_ou_alpha_nu_grid.png")
+
+
 def figure_bertram(T1):
     """F1 cycle time vs band; F2 return rate vs band (theory curves, simulated dots); F3 m* vs cost for two half-lives."""
     fig, ax = P.axes(3)
@@ -207,6 +223,7 @@ if __name__ == "__main__":
     save_table("T4_m_star_sharpe", step5_sharpe_band())
     print("Figures F0-F6")
     figure_building_the_ou(rng)
+    figure_parameter_grid(rng)
     figure_bertram(T1)
     figure_sharpe()
     figure_strategy(rng)
