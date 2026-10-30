@@ -26,7 +26,7 @@ python scripts/03_replicate.py       # or: make replicate      (about 8 minutes;
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 ```
 
-Step 3 writes `results/replication/tables/T1-T4*.csv` and `results/replication/figures/F0-F6*.png` (copies are already committed).
+Step 3 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's Figures 1-5) in `results/replication/figures/` (copies are already committed).
 The output is deterministic: the seed is set in `configs/config.yaml`, which holds every parameter.
 
 **Extension (optional, preliminary).** `make all` (or scripts `01_get_data.py` -> `04_extend.py` in order) also runs the
