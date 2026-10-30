@@ -28,9 +28,8 @@ def test_mle_and_posterior_recover_ou():
     kd, sd, md = M.posterior_draws(x[:500], 400, rng); assert np.quantile(md, 0.02) < 5 < np.quantile(md, 0.98)
 
 
-def test_siegert_mean_equals_bertram_and_variance_matches_simulation():
+def test_bertram_variance_corrected_matches_simulation():
     k = np.log(2) / 20
-    ET, VT = M.cycle_time_moments(0.5, k, 1.0)
-    assert abs(ET / M.expected_cycle_time(0.5, k, 1.0) - 1) < 0.005
     T = M.cycle_times(k, 1.0, 0.5, 0.0025, 4000, 2)
-    assert abs(np.sqrt(VT) / T.std() - 1) < 0.06
+    assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5)) / k / T.std() - 1) < 0.05
+    assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5, corrected=False)) / k / T.std() - 1) > 0.1

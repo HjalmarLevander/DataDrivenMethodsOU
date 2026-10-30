@@ -22,7 +22,6 @@ We begin the work by replicating the OU process. In Bertram's paper, all varible
 import numpy as np
 
 def brownian(T, w0=0.0, dt=1e-2, rng=None):
-    """Brownian motion on [0, T]: independent Gaussian increments dW ~ N(0, dt), accumulated."""
     rng = rng or np.random.default_rng()
     dW = rng.normal(0.0, np.sqrt(dt), int(T / dt))
     return w0 + np.concatenate([[0.0], np.cumsum(dW)])
@@ -32,7 +31,6 @@ With the given brownian motion we are then able to run the OU process by predefi
 
 ```python
 def ou_from_brownian(W, alpha, nu, x0=0.0, dt=1e-2):
-    """Euler steps of dX = -alpha X dt + nu dW, driven by a given Brownian path W."""
     x = np.empty(len(W))
     x[0] = x0
     for t in range(1, len(W)):
@@ -50,3 +48,56 @@ Running this for multiple $\alpha, \nu$ gives us the simulations below.
 widen. Within a panel, $\alpha$ grows from blue to green: the pull back to zero is stronger, so deviations die out faster
 (half-lives 69, 20 and 5 sessions).*
 
+# Building the predictive math
+
+Given the OU engine, we want to rpelicate the behavior of Bertam's paper. Recall Bertam defines $T_1, T_2$ which is the time for the proces to travel from $a$ to $m$ and $m$ to $a$ respectivley. 
+
+The derrivations eventually show that 
+$$E[T] = \pi (Erfi(\bar{m} / \sqrt(2)) - Erfi(\bar(a) / \sqrt(2))$$ where the bar noti
+
+
+# Trade length: mean and variance
+
+Bertram works in rescaled, unit-free variables. Levels are measured in units of the process's long-run standard
+deviation $\eta / \sqrt{2\alpha}$, and time in units of the reversion time $1/\alpha$:
+
+$$\bar{a} = a\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{m} = m\,\frac{\sqrt{2\alpha}}{\eta}, \qquad \bar{t} = \alpha t .$$
+
+The strategy enters at $\bar a$ and exits at $\bar m$ (with $\bar a < \bar m$), then waits to return to $\bar a$. One trade lasts
+$T = T_1 + T_2$, the passage time from $\bar a$ to $\bar m$ plus the passage time back. Its mean is
+
+$$\mathbb{E}[T] = \pi\left(\operatorname{Erfi}\!\left(\bar m/\sqrt{2}\right) - \operatorname{Erfi}\!\left(\bar a/\sqrt{2}\right)\right),
+\qquad \operatorname{Erfi}(x) = -i\,\operatorname{Erf}(ix),$$
+
+and its variance is
+
+$$\mathbb{V}[T] = w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a),$$
+
+where
+
+$$w_1(z) = \left(\frac12\sum_{k=1}^{\infty}\Gamma\!\left(\tfrac k2\right)\frac{(\sqrt2 z)^k}{k!}\right)^2
+- \left(\frac12\sum_{k=1}^{\infty}(-1)^k\,\Gamma\!\left(\tfrac k2\right)\frac{(\sqrt2 z)^k}{k!}\right)^2,$$
+
+$$w_2(z) = \sum_{k=1}^{\infty}\Gamma\!\left(\tfrac{2k-1}{2}\right)\Psi\!\left(\tfrac{2k-1}{2}\right)\frac{(\sqrt2 z)^{2k-1}}{(2k-1)!},$$
+
+with $\Gamma$ the gamma function and $\Psi$ the digamma function. Both results are in the rescaled time $\bar t$; dividing
+$\mathbb{E}[T]$ by $\alpha$ and $\mathbb{V}[T]$ by $\alpha^2$ gives sessions.
+
+**Check against simulation.** We simulate trades directly from the OU process and compare.
+- The mean matches Bertram's formula (Table T1).
+- The variance as printed does **not** match: its standard deviation is 7-22% too large.
+- Replacing $\Psi$ by $\Psi - \Psi(1)$, i.e. adding Euler's constant $\gamma \approx 0.577$ to the digamma, matches the simulation to within about 2% (one cell 4%).
+- The printed equation also contains two evident typos, $w_2(m)$ for $w_2(\bar m)$ and $\sqrt2 x$ for $\sqrt2 z$.
+
+Standard deviation of the trade length, in sessions (Table T3; 4000 simulated trades per row):
+
+| half-life | $\bar m$ | Bertram, as printed | Bertram, corrected | simulated |
+|---|---|---|---|---|
+| 20 | 0.25 | 45.9 | 38.8 | 39.3 ± 0.4 |
+| 20 | 0.5 | 68.2 | 58.3 | 58.7 ± 0.7 |
+| 20 | 1 | 118.3 | 105.4 | 104.8 ± 1.2 |
+| 20 | 1.5 | 210.5 | 196.9 | 196.8 ± 2.2 |
+| 60 | 0.25 | 137.4 | 116.0 | 114.8 ± 1.3 |
+| 60 | 0.5 | 203.9 | 174.3 | 166.9 ± 1.9 |
+| 60 | 1 | 353.8 | 315.4 | 318.9 ± 3.6 |
+| 60 | 1.5 | 629.8 | 588.9 | 584.3 ± 6.5 |

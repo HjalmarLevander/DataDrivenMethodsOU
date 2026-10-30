@@ -134,34 +134,12 @@ def posterior_draws(x, n, rng, s_dev=None):
     return k, s, centre
 
 
-# ---------------------------------------------------------------- cycle-time variance and Sharpe
-def cycle_time_moments(m, kappa, s, n_grid=4001):
-    """Mean and variance of the full cycle time -m -> +m -> -m, by Siegert's recursion for OU first-passage
-    moments: E[T^n](a->b) = n (2/sigma^2) int_a^b e^{V(y)} int_{-inf}^y e^{-V(z)} E[T^{n-1}](z->b) dz dy,
-    V(x) = kappa x^2 / sigma^2. The two legs are independent mirror images, so the cycle is twice one leg."""
-    sig2 = 2 * kappa * s * s
-    lo = -m - 10 * s
-    z = np.linspace(lo, m, n_grid)
-    dz = z[1] - z[0]
-    V = kappa * z * z / sig2
-
-    def passage(prev):  # E[T^n](x -> m) on the grid, given E[T^(n-1)](x -> m)
-        inner = np.concatenate([[0.0], np.cumsum(0.5 * (np.exp(-V[1:]) * prev[1:] + np.exp(-V[:-1]) * prev[:-1]) * dz)])
-        f = np.exp(V) * inner * 2 / sig2
-        outer = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * dz)])
-        return outer[-1] - outer                           # integral from x up to m
-
-    t1 = passage(np.ones_like(z))
-    t2 = 2 * passage(t1)
-    i = np.argmin(np.abs(z + m))
-    mean_leg, var_leg = t1[i], t2[i] - t1[i] ** 2
-    return 2 * mean_leg, 2 * var_leg
-
-
+# ---------------------------------------------------------------- Sharpe ratio (Bertram)
 def sharpe(m, kappa, s, c, rf=0.0):
     """Bertram's Sharpe ratio of the strategy: (mu - rf) / sigma per unit time, with
     mu = (2m - c) / E[T] and sigma^2 = (2m - c)^2 Var[T] / E[T]^3."""
-    ET, VT = cycle_time_moments(m, kappa, s)
+    ET = expected_cycle_time(m, kappa, s)
+    VT = bertram_variance(-m / s, m / s) / kappa ** 2
     mu = (2 * m - c) / ET
     return (mu - rf) / ((2 * m - c) * np.sqrt(VT / ET ** 3))
 
@@ -186,3 +164,30 @@ def ou_from_brownian(W, alpha, nu, x0=0.0, dt=1e-2):
     for t in range(1, len(W)):
         x[t] = x[t - 1] - alpha * x[t - 1] * dt + nu * (W[t] - W[t - 1])
     return x
+
+
+# ---------------------------------------------------------------- Bertram's closed-form variance of the trade length
+def _series(z, j):
+    """Gamma(j/2) (sqrt2 z)^j / j! for an array of indices j (computed in logs to avoid overflow)."""
+    from scipy.special import gammaln
+    return np.exp(gammaln(j / 2) + j * np.log(np.sqrt(2) * abs(z)) - gammaln(j + 1)) * np.sign(z) ** j
+
+
+def bertram_variance(abar, mbar, corrected=True, K=160):
+    """Bertram's V[T] for the full trade a -> m -> a, in dimensionless time (multiply by 1/alpha^2):
+        V = w1(mbar) - w1(abar) - w2(mbar) + w2(abar),  bars = level * sqrt(2 alpha) / eta = level / s.
+    As printed, w2 uses the digamma Psi; corrected=True uses Psi - Psi(1) (Euler's constant added), which
+    matches simulation (scripts/03_replicate.py, step 4); the printed version does not."""
+    from scipy.special import digamma
+    k = np.arange(1, K + 1)
+    j = 2 * np.arange(1, K // 2) - 1
+    shift = digamma(1.0) if corrected else 0.0
+
+    def w1(z):
+        t = _series(z, k)
+        return (0.5 * t.sum()) ** 2 - (0.5 * ((-1.0) ** k * t).sum()) ** 2
+
+    def w2(z):
+        return (_series(z, j) * (digamma(j / 2) - shift)).sum()
+
+    return w1(mbar) - w1(abar) - w2(mbar) + w2(abar)

@@ -57,14 +57,16 @@ def step3_optimal_band():
 
 
 def step4_variance():
-    """Variance of the cycle time (Siegert recursion): its mean must equal Bertram's E[T], its sd the simulated sd."""
+    """Bertram's variance of the trade length: as printed, and with Psi -> Psi - Psi(1), against simulated trades.
+    Bars are levels in units of s (mbar = m sqrt(2 alpha) / eta); his time unit is 1 / alpha."""
     rows = []
     for kappa in R["kappas"]:
         for j, m in enumerate(R["m_grid"]):
-            ET, VT = M.cycle_time_moments(m * S, kappa, S)
             T = M.cycle_times(kappa, S, m * S, 0.0025, N, SEED + 50 + j)
-            rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m, mean_erfi=M.expected_cycle_time(m * S, kappa, S),
-                             mean_siegert=ET, sd_siegert=np.sqrt(VT), sd_simulated=T.std(), se_sd=T.std() / np.sqrt(2 * N)))
+            rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m,
+                             sd_bertram_printed=np.sqrt(M.bertram_variance(-m, m, corrected=False)) / kappa,
+                             sd_bertram_corrected=np.sqrt(M.bertram_variance(-m, m)) / kappa,
+                             sd_simulated=T.std(), se=T.std() / np.sqrt(2 * N)))
     return pd.DataFrame(rows)
 
 
@@ -189,7 +191,7 @@ def figure_theory_vs_simulation(T1, T1b):
     """F6: one cell's cycle-time distribution; every cell on the 45-degree line; the error vanishing with the step."""
     fig, ax = P.axes(3)
     T = M.cycle_times(K20, S, 0.5 * S, 0.0025, N, SEED)
-    ET, _ = M.cycle_time_moments(0.5 * S, K20, S)
+    ET = M.expected_cycle_time(0.5 * S, K20, S)
     ax[0].hist(T, bins=60, density=True, alpha=0.6, label="simulated cycles")
     ax[0].axvline(T.mean(), c="b", label=f"simulated mean {T.mean():.1f}")
     ax[0].axvline(ET, c="r", ls="--", label=f"Bertram E[T] {ET:.1f}")
