@@ -33,3 +33,9 @@ def test_bertram_variance_corrected_matches_simulation():
     T = M.cycle_times(k, 1.0, 0.5, 0.0025, 4000, 2)
     assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5)) / k / T.std() - 1) < 0.05
     assert abs(np.sqrt(M.bertram_variance(-0.5, 0.5, corrected=False)) / k / T.std() - 1) > 0.1
+
+
+def test_return_mean_is_the_rate_for_symmetric_bands():
+    alpha, eta, c = 0.03, 0.2, 0.05
+    s = eta / np.sqrt(2 * alpha)
+    assert np.isclose(M.return_mean(-0.4, 0.4, c, alpha, eta), M.rate(0.4, alpha, s, c))

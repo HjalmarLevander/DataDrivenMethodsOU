@@ -191,3 +191,49 @@ def bertram_variance(abar, mbar, corrected=True, K=160):
         return (_series(z, j) * (digamma(j / 2) - shift)).sum()
 
     return w1(mbar) - w1(abar) - w2(mbar) + w2(abar)
+
+
+# ---------------------------------------------------------------- Bertram's four results, in his notation
+def bars(level, alpha, eta):
+    """Bertram's rescaled level: level * sqrt(2 alpha) / eta."""
+    return level * np.sqrt(2 * alpha) / eta
+
+
+def trade_length_mean(a, m, alpha, eta):
+    """E[T] = pi (Erfi(mbar / sqrt2) - Erfi(abar / sqrt2)), divided by alpha to get real time."""
+    abar, mbar = bars(a, alpha, eta), bars(m, alpha, eta)
+    return np.pi * (erfi(mbar / np.sqrt(2)) - erfi(abar / np.sqrt(2))) / alpha
+
+
+def trade_length_var(a, m, alpha, eta):
+    """V[T] = w1(mbar) - w1(abar) - w2(mbar) + w2(abar), divided by alpha^2 (Psi -> Psi - Psi(1), see report)."""
+    return bertram_variance(bars(a, alpha, eta), bars(m, alpha, eta)) / alpha ** 2
+
+
+def return_mean(a, m, c, alpha, eta):
+    """E[Return] per unit time: each trade earns r = m - a - c and lasts E[T] on average."""
+    return (m - a - c) / trade_length_mean(a, m, alpha, eta)
+
+
+def return_var(a, m, c, alpha, eta):
+    """V[Return] per unit time: r^2 V[T] / E[T]^3."""
+    return (m - a - c) ** 2 * trade_length_var(a, m, alpha, eta) / trade_length_mean(a, m, alpha, eta) ** 3
+
+
+@njit(cache=True)
+def trade_times(alpha, eta, a, m, dt, n_trades, seed):
+    """Simulated lengths of complete trades a -> m -> a of dX = -alpha X dt + eta dW (exact step, barrier checked every dt)."""
+    np.random.seed(seed)
+    phi = np.exp(-alpha * dt)
+    sd = eta * np.sqrt((1 - phi * phi) / (2 * alpha))
+    out = np.empty(n_trades)
+    x, t, k, going_up = a, 0.0, 0, True
+    while k < n_trades:
+        x = phi * x + sd * np.random.standard_normal()
+        t += dt
+        if going_up and x >= m:
+            going_up = False
+        elif not going_up and x <= a:
+            out[k] = t
+            k, t, going_up, x = k + 1, 0.0, True, a
+    return out

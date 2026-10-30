@@ -12,6 +12,7 @@ import pandas as pd
 from project import models as M
 from project import paths
 from project import plotting as P
+from project.models import trade_times
 
 cfg = paths.config()
 R = cfg["replication"]
@@ -77,6 +78,20 @@ def step5_sharpe_band(c=0.1 * S):
         m = M.m_star_sharpe(K20, S, c, rf)
         rows.append(dict(rf_per_session=rf, m_star_sharpe=m, m_star_return=float(M.m_star(S, c)),
                          sharpe_at_optimum=M.sharpe(m, K20, S, c, rf)))
+    return pd.DataFrame(rows)
+
+
+def step6_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=20_000, dt=0.005):
+    """E[Return] and V[Return] per unit time against simulation. Simulated trades are strung together; over blocks of
+    length L the return is r times the number of completed trades, so mean / L -> E[Return] and variance / L -> V[Return]."""
+    rows = []
+    for j, (a, m) in enumerate(((-0.5, 0.5), (-1.0, 1.0), (-1.0, 0.5), (-0.25, 1.0))):
+        T = trade_times(alpha, eta, a, m, dt, n, SEED + 200 + j)
+        L = 40 * T.mean()
+        n_done = np.bincount((np.cumsum(T) // L).astype(int))[:-1]       # completed trades per block (last block partial)
+        R = (m - a - c) * n_done
+        rows.append(dict(a=a, m=m, E_return_formula=M.return_mean(a, m, c, alpha, eta), E_return_simulated=R.mean() / L,
+                         V_return_formula=M.return_var(a, m, c, alpha, eta), V_return_simulated=R.var() / L, blocks=len(R)))
     return pd.DataFrame(rows)
 
 
@@ -247,6 +262,8 @@ if __name__ == "__main__":
     save_table("T3_cycle_time_variance", step4_variance())
     print("Step 5: Sharpe-maximising band")
     save_table("T4_m_star_sharpe", step5_sharpe_band())
+    print("Step 6: expected return and variance of return per unit time")
+    save_table("T5_return_mean_variance", step6_returns())
     print("Figures F0-F6")
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)

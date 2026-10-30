@@ -117,3 +117,61 @@ about 1 and 0.45. The ratio $\mathbb{V}/\mathbb{E}^2$ agrees (0.43 here, about 0
 1.22 reproduces both of his corner values ($\mathbb{E} = 1.0$, $\mathbb{V} = 0.47$). So the formulas agree with his figure,
 but the paper does not state the conversion from $a, m$ to $\bar a, \bar m$ used for it. We use
 $\bar m = m\sqrt{2\alpha}/\eta$, under which his $\mathbb{E}[T]$ matches our simulations exactly.*
+
+
+# Return per unit time
+
+Each completed trade earns the move from entry to exit minus the round-trip cost, $r = m - a - c$, and takes a random time
+$T$. Over a long horizon the strategy completes about $t / \mathbb{E}[T]$ trades, so Bertram's expected return and variance of
+return per unit time are
+
+$$\mu = \mathbb{E}[\text{Return}] = \frac{m - a - c}{\mathbb{E}[T]}, \qquad
+\sigma^2 = \mathbb{V}[\text{Return}] = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
+
+The variance comes from the trade length being random: the more irregular the trades, the more the return over any period
+varies around $\mu$.
+
+## Pseudocode
+
+All four results in a few lines (the repo versions are in `src/project/models.py`):
+
+```python
+def bar(level, alpha, eta):                      # Bertram's rescaled level
+    return level * sqrt(2 * alpha) / eta
+
+def E_T(a, m, alpha, eta):                       # expected trade length
+    return pi * (erfi(bar(m) / sqrt(2)) - erfi(bar(a) / sqrt(2))) / alpha
+
+def V_T(a, m, alpha, eta):                       # variance of trade length
+    def w1(z):
+        up   = sum(gamma(k / 2) * (sqrt(2) * z) ** k / factorial(k) for k in 1..K)
+        down = sum((-1) ** k * gamma(k / 2) * (sqrt(2) * z) ** k / factorial(k) for k in 1..K)
+        return (up / 2) ** 2 - (down / 2) ** 2
+    def w2(z):
+        return sum(gamma(j / 2) * (digamma(j / 2) - digamma(1)) * (sqrt(2) * z) ** j / factorial(j)
+                   for j in 1, 3, 5, ..., 2K - 1)
+    return (w1(bar(m)) - w1(bar(a)) - w2(bar(m)) + w2(bar(a))) / alpha ** 2
+
+def E_return(a, m, c, alpha, eta):               # expected return per unit time
+    return (m - a - c) / E_T(a, m, alpha, eta)
+
+def V_return(a, m, c, alpha, eta):               # variance of return per unit time
+    return (m - a - c) ** 2 * V_T(a, m, alpha, eta) / E_T(a, m, alpha, eta) ** 3
+```
+
+## Check against simulation
+
+We simulate 20,000 complete trades, string them together, and cut the timeline into blocks 40 trades long. In each block
+the return is $r$ times the number of trades completed; the mean and variance of that return, divided by the block length,
+should equal $\mu$ and $\sigma^2$. The bands include asymmetric ones ($a \neq -m$), since Bertram's formulas allow any $a < m$
+(half-life 20 sessions, $s = 1$, $c = 0.1$; Table T5):
+
+| $a$ | $m$ | $\mathbb{E}[\text{Return}]$, formula | simulated | $\mathbb{V}[\text{Return}]$, formula | simulated |
+|---|---|---|---|---|---|
+| -0.5 | 0.5 | 0.0119 | 0.0116 | 0.0064 | 0.0064 |
+| -1 | 1 | 0.0110 | 0.0109 | 0.0078 | 0.0084 |
+| -1 | 0.5 | 0.0113 | 0.0111 | 0.0075 | 0.0074 |
+| -0.25 | 1 | 0.0110 | 0.0108 | 0.0073 | 0.0068 |
+
+The means agree to about 2%. The simulated trades run slightly long because the barrier is checked only every 0.005
+sessions, as in Table T1b. The variances agree to within their sampling error (about 6% with 500 blocks).
