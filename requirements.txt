@@ -1,6 +1,4 @@
-numpy>=1.24
-scipy>=1.10
-pandas>=2.0
-matplotlib>=3.7
-pytest>=7.4
-statsmodels>=0.14
+# All dependencies are declared in pyproject.toml. This file just installs the project from it, so either
+#   pip install -e ".[dev]"     or     pip install -r requirements.txt
+# gives the same environment.
+-e .[dev]
