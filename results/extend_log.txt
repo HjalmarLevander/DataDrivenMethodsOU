@@ -1,0 +1,82 @@
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:44: RuntimeWarning: invalid value encountered in scalar divide
+  sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+/Users/hjalmar/DataDrivenMethodsOU/src/project/evaluation.py:45: RuntimeWarning: invalid value encountered in scalar divide
+  sortino=np.sqrt(252) * pnl.mean() / downside,
+                              total  sharpe  sortino  max_dd  trades  mean_net
+half_life chat policy                                                         
+5         0.01 MCMC gate     71.214   1.806    3.038   3.431  70.400     1.012
+               MCMC plug-in  74.339   1.824    3.053   3.505  79.750     0.933
+               MLE Bertram   74.943   1.840    3.086   3.494  80.825     0.928
+               oracle        75.684   1.852    3.104   3.342  80.500     0.941
+               z = 2         29.111   1.398    2.645   2.320  16.700     1.752
+          0.10 MCMC gate     55.225   1.426    2.332   3.574  50.950     1.082
+               MCMC plug-in  56.045   1.370    2.204   3.736  57.425     0.974
+               MLE Bertram   56.464   1.382    2.224   3.915  58.575     0.962
+               oracle        59.427   1.460    2.363   3.602  58.275     1.018
+               z = 2         27.778   1.304    2.420   2.383  16.900     1.645
+20        0.01 MCMC gate      1.727   0.251    0.508   1.506   4.500     0.189
+               MCMC plug-in  18.448   0.854    1.307   3.211  52.350     0.350
+               MLE Bertram   17.822   0.824    1.264   3.391  55.575     0.317
+               oracle        21.454   0.984    1.521   2.962  53.175     0.402
+               z = 2          9.450   0.847    1.410   1.871  12.425     0.757
+          0.10 MCMC gate      1.330   0.210    0.534   1.538   4.150     0.261
+               MCMC plug-in  13.294   0.660    1.008   3.406  39.025     0.337
+               MLE Bertram   13.200   0.632    0.965   3.530  43.500     0.300
+               oracle        15.452   0.744    1.138   3.284  41.800     0.370
+               z = 2          6.885   0.633    1.040   2.146  11.500     0.603
+60        0.01 MCMC gate      0.549   0.226    0.476   0.732   2.600     0.301
+               MCMC plug-in   5.437   0.437    0.648   2.942  45.700     0.118
+               MLE Bertram    4.171   0.330    0.497   3.891  49.500     0.082
+               oracle         7.188   0.569    0.845   2.367  46.500     0.154
+               z = 2          2.250   0.353    0.555   1.900  12.025     0.187
+          0.10 MCMC gate     -0.024  -0.095   -0.080   0.431   1.075    -0.220
+               MCMC plug-in   1.597   0.150    0.232   3.337  30.775     0.051
+               MLE Bertram   -0.581  -0.050   -0.055   5.121  37.325    -0.018
+               oracle         3.561   0.319    0.478   2.938  34.725     0.106
+               z = 2          1.391   0.216    0.348   2.135  12.350     0.121
+spread       policy   total  sharpe  sortino  max_dd  trades  mean_net
+     G  MLE Bertram -49.416  -0.481   -0.654  70.094     107    -0.461
+     G        z = 2 -41.803  -0.520   -0.715  51.901      57    -0.733
+     G MCMC plug-in -28.010  -0.248   -0.347  69.455     101    -0.262
+     G    MCMC gate -25.745  -0.357   -0.497  38.188      30    -0.858
+     D  MLE Bertram  20.665   0.252    0.366  17.696      98     0.211
+     D        z = 2  -7.164  -0.125   -0.179  22.215      46    -0.109
+     D MCMC plug-in -19.147  -0.221   -0.316  35.529      91    -0.182
+     D    MCMC gate  11.976   0.241    0.352  15.664      16     0.925
+EXIT 0

@@ -17,7 +17,7 @@ The return-optimal band has no closed form. It depends on `kappa` and `sigma` on
 
 | Result | Output | Evidence |
 |---|---|---|
-| Expected cycle time | `T1`, `T1b`, figure F1 | Simulated cycles match the formula. The small excess at step 0.01 comes from checking the barrier at discrete times, and shrinks with the step: +11% at 0.04, -1.4% ± 1.6% at 0.0006. |
+| Expected cycle time | `T1`, `T1b`, figure F1 | Simulated trades (Wiener increments and Euler steps, dt = 0.0001) match the formula within 1.7% in all eight cases. At dt = 0.01 they run about 6% long; from dt = 0.001 they agree within sampling error. |
 | Return-optimal band vs cost | `T2`, figure F2 | Three independent solutions agree to 1e-4: the first-order condition `m = c/2 + sqrt(2) s F(m / (sqrt(2) s))` (`F` = Dawson's function), a lookup table, and a brute-force grid. Examples: `m* = 0.31 s` at `c = 0.02 s`, `0.54 s` at `0.1 s`, `1.26 s` at `1 s`. Simulated return rates lie on the theoretical curves. |
 | Band independent of `kappa` | figure F3, `tests/test_bertram.py` | The `m*(c)` curves for half-lives 20 and 60 coincide. |
 | Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |

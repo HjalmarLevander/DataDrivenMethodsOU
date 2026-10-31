@@ -32,47 +32,40 @@ def ou_from_brownian(W, alpha, eta, x0=0.0, dt=1e-2):
     return x
 
 
-def simulate_ou(n, kappa, s, rng, mu=0.0):
-    """Daily path, exact discretisation, started from the stationary law."""
-    phi = np.exp(-kappa)
-    shocks = rng.normal(0, s * np.sqrt(1 - phi ** 2), n)
-    x = np.empty(n)
-    x[0] = rng.normal(0, s)
-    for t in range(1, n):
-        x[t] = phi * x[t - 1] + shocks[t]
-    return mu + x
-
-
 @njit(cache=True)
-def cycle_times(kappa, s, m, dt, n_cycles, seed):
-    """Simulated times of full cycles -m -> +m -> -m, checking the barrier every dt."""
+def _ou_euler_daily(n, alpha, eta, x0, dt, seed):
+    """n daily values of the OU built as in brownian() + ou_from_brownian(): Wiener increments dW ~ N(0, dt), each followed
+    by an Euler step X += -alpha X dt + eta dW. The increments are drawn on the fly (a stored path at dt = 1e-4 would not fit
+    in memory)."""
     np.random.seed(seed)
-    phi = np.exp(-kappa * dt)
-    sd = s * np.sqrt(1 - phi * phi)
-    out = np.empty(n_cycles)
-    x, t, target, k, legs = -m, 0.0, m, 0, 0
-    while k < n_cycles:
-        x = phi * x + sd * np.random.standard_normal()
-        t += dt
-        if (target > 0 and x >= target) or (target < 0 and x <= target):
-            target = -target
-            legs += 1
-            if legs == 2:
-                out[k] = t
-                k, t, legs, x = k + 1, 0.0, 0, -m
-    return out
+    steps = int(round(1.0 / dt))
+    keep, kick = 1.0 - alpha * dt, eta * np.sqrt(dt)
+    x = np.empty(n)
+    x[0] = x0
+    for t in range(1, n):
+        y = x[t - 1]
+        for _ in range(steps):
+            y = keep * y + kick * np.random.standard_normal()
+        x[t] = y
+    return x
+
+
+def simulate_ou(n, kappa, s, rng, mu=0.0, dt=1e-4):
+    """Daily path of length n, started from the long-run distribution N(0, s^2), built from Wiener increments (Euler, step dt)."""
+    eta = s * np.sqrt(2 * kappa)
+    return mu + _ou_euler_daily(n, kappa, eta, rng.normal(0, s), dt, int(rng.integers(2 ** 31)))
 
 
 @njit(cache=True)
 def trade_times(alpha, eta, a, m, dt, n_trades, seed):
-    """Simulated lengths of complete trades a -> m -> a of dX = -alpha X dt + eta dW (exact step, barrier checked every dt)."""
+    """Lengths of complete trades a -> m -> a: Wiener increments dW ~ N(0, dt), Euler steps X += -alpha X dt + eta dW,
+    and the barriers checked after every step."""
     np.random.seed(seed)
-    phi = np.exp(-alpha * dt)
-    sd = eta * np.sqrt((1 - phi * phi) / (2 * alpha))
     out = np.empty(n_trades)
+    keep, kick = 1.0 - alpha * dt, eta * np.sqrt(dt)    # Euler step: X <- X - alpha X dt + eta dW = keep X + kick Z
     x, t, k, going_up = a, 0.0, 0, True
     while k < n_trades:
-        x = phi * x + sd * np.random.standard_normal()
+        x = keep * x + kick * np.random.standard_normal()
         t += dt
         if going_up and x >= m:
             going_up = False
@@ -80,6 +73,19 @@ def trade_times(alpha, eta, a, m, dt, n_trades, seed):
             out[k] = t
             k, t, going_up, x = k + 1, 0.0, True, a
     return out
+
+
+def cycle_times(kappa, s, m, dt, n_cycles, seed):
+    """The symmetric case of trade_times: trades -m -> +m -> -m, in units of the stationary sd s."""
+    return trade_times(kappa, s * np.sqrt(2 * kappa), -m, m, dt, n_cycles, seed)
+
+
+def many_trades(alpha, eta, a, m, dt, n_trades, seed, chunks=10):
+    """trade_times split into independent chunks run in parallel on all cores (same distribution, more speed)."""
+    from joblib import Parallel, delayed
+    sizes = [n_trades // chunks + (i < n_trades % chunks) for i in range(chunks)]
+    parts = Parallel(n_jobs=-1)(delayed(trade_times)(alpha, eta, a, m, dt, k, seed * 1000 + i) for i, k in enumerate(sizes))
+    return np.concatenate(parts)
 
 
 # ====================================================================================================

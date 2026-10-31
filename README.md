@@ -22,7 +22,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
 # 3. reproduce Bertram (2010) and run the checks
-python scripts/03_replicate.py       # or: make replicate      (about 8 minutes; the return checks simulate fine-grained trades)
+python scripts/03_replicate.py       # or: make replicate      (about 10 minutes on 10 cores: every simulation uses Euler steps of 0.0001 sessions)
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 ```
 
@@ -50,7 +50,7 @@ All logic lives in `src/project/`; the scripts only call it. `models.py` holds B
 | Paper result | Our output | What it shows |
 |---|---|---|
 | Expected cycle time `E[T] = (2 pi / kappa) erfi(m / (sqrt(2) s))` | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
-| (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the small excess of simulated over theoretical time is discrete monitoring of the barrier: it vanishes as the step shrinks (+11% at dt 0.04 -> -1.4% +- 1.6% at dt 0.0006) |
+| (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the simulation (Wiener increments, Euler steps) converges to the formula as the step shrinks: +6.0% at dt 0.01, +0.9% at 0.001, +1.6% +- 1.7% at 0.0001 |
 | Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
 | m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
 | Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |

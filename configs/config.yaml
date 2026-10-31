@@ -5,7 +5,7 @@ replication:
   s: 1.0                          # stationary sd (units of the spread)
   m_grid: [0.25, 0.5, 1.0, 1.5]   # band half-widths, in units of s
   costs: [0.0, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]   # round-trip cost, units of s
-  dt: 0.01                        # simulation step (sessions) for first-passage times
+  dt: 0.0001                      # Euler step (sessions) for all simulations
   n_cycles: 4000                  # simulated cycles per cell
 # --- extension (simulated OU): MCMC posterior vs MLE vs running-average z rule
 extension:

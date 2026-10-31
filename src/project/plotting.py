@@ -26,13 +26,13 @@ def axes(n=1, w=5.5, h=4.0):
     return fig, ax
 
 
-def replication_figures(T1, T1b, rng):
+def replication_figures(T1, T1b, sims, rng):
     """Every replication figure: F0-F9 (our checks) and B1-B5 (Bertram's Figures 1-5)."""
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)
     figure_strategy(rng)
     figure_bertram(T1)
-    figure_theory_vs_simulation(T1, T1b)
+    figure_theory_vs_simulation(T1, T1b, sims)
     figure_returns()
     figure_bertram_1_to_3()
     figure_bertram_4_and_5()
@@ -128,13 +128,13 @@ def figure_bertram_4_and_5(c=0.001):
     save(fig, paths.REPL_F / "B5_sharpe_vs_riskfree.png")
 
 
-def figure_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=8_000, dt=0.001):
+def figure_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=4_000, dt=DT):
     """F9: E[Return] and V[Return] per unit time against the band m (a = -m): Bertram's formulas (lines) and
     simulated trades (dots, +- 2 standard errors), computed as in check_returns in scripts/03_replicate.py."""
     grid = np.linspace(0.1, 1.6, 120)
     pts = []
     for j, m in enumerate((0.25, 0.5, 0.75, 1.0, 1.25, 1.5)):
-        T = M.trade_times(alpha, eta, -m, m, dt, n, SEED + 300 + j)
+        T = M.many_trades(alpha, eta, -m, m, dt, n, SEED + 300 + j)
         L = 40 * T.mean()
         R = (2 * m - c) * np.bincount((np.cumsum(T) // L).astype(int))[:-1]
         k = len(R)
@@ -166,8 +166,8 @@ def figure_bertram(T1):
     kappa = R["kappas"][0]
     for c in (0.02, 0.1, 0.5):
         ax[1].plot(m, M.rate(m * S, kappa, S, c), label=f"c = {c} s")
-        sim = [(2 * b - c) / M.cycle_times(kappa, S, b * S, DT, 1500, 7).mean() for b in R["m_grid"]]
-        ax[1].plot(R["m_grid"], sim, "o", ms=4)
+        t = T1[np.isclose(T1.half_life, np.log(2) / kappa)]                    # rate from the simulated trades of T1
+        ax[1].plot(t.m_over_s, (2 * t.m_over_s - c) / t.simulated, "o", ms=4)
         ax[1].axvline(float(M.m_star(S, c)), ls=":", lw=0.8)
     ax[1].set(xlabel="m / s", ylabel="net return per session", title="F2: return rate (dots: simulated)")
     costs = np.exp(np.linspace(np.log(1e-3), np.log(3), 100))
@@ -209,10 +209,10 @@ def figure_strategy(rng, c=0.1 * S):
     save(fig, paths.REPL_F / "F5_strategy_on_a_path.png")
 
 
-def figure_theory_vs_simulation(T1, T1b):
+def figure_theory_vs_simulation(T1, T1b, sims):
     """F6: one cell's cycle-time distribution; every cell on the 45-degree line; the error vanishing with the step."""
     fig, ax = axes(3)
-    T = M.cycle_times(K20, S, 0.5 * S, 0.0025, N, SEED)
+    T = sims[min(sims, key=lambda km: abs(km[0] - K20) + abs(km[1] - 0.5))]       # the half-life 20, m = 0.5 cell
     ET = M.expected_cycle_time(0.5 * S, K20, S)
     ax[0].hist(T, bins=60, density=True, alpha=0.6, label="simulated cycles")
     ax[0].axvline(T.mean(), c="b", label=f"simulated mean {T.mean():.1f}")
@@ -224,7 +224,7 @@ def figure_theory_vs_simulation(T1, T1b):
     ax[1].set(xscale="log", yscale="log", xlabel="Bertram E[T]", ylabel="simulated mean", title="F6b: every cell, theory vs simulation")
     ax[2].errorbar(T1b.dt, 100 * T1b.rel_err, 200 * T1b.se, fmt="o-")
     ax[2].axhline(0, c="k", lw=0.8)
-    ax[2].set(xscale="log", xlabel="simulation step dt", ylabel="error (%), +- 2 se", title="F6c: error vanishes as dt shrinks")
+    ax[2].set(xscale="log", xlabel="Euler step dt", ylabel="error (%), +- 2 se", title="F6c: error vanishes as dt shrinks")
     for a in ax[:2]:
         a.legend(fontsize=8)
     save(fig, paths.REPL_F / "F6_theory_vs_simulation.png")
