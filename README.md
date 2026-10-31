@@ -55,7 +55,7 @@ All logic lives in `src/project/`; the scripts only call it. `models.py` holds B
 | m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
 | Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |
 | (all of the above, with figures and full tables) | `report/replication_walkthrough.md` | visual walkthrough: data process, how the OU is built, theory vs simulation side by side |
-| Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary; see `report/phase1.md` |
+| Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary, for the proposal resubmission; not part of the reproduction |
 
 ## Layout
 
