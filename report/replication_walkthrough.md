@@ -1,13 +1,13 @@
-## Bertram (2010) Replication
+# Bertram (2010) Replication
 
-The idea behind Bertram is that we mathmatically prove the best time to trade an Ornstein-Obeck (OU) following process. 
+The idea behind Bertram is that we can mathematically derive the best time to trade a process that follows an Ornstein-Uhlenbeck (OU) process. 
 
-The inital setup of the OU is a stochastic mean-reverting process.
+The initial setup is a stochastic mean-reverting process.
 Here we say 
 
 $$p_t = e^{X_t}, X_{t_0} = x_0$$
 
-where $X_t$ satisfy the process
+where $X_t$ satisfies the process
 
 $$dX_t = - \alpha X_t dt + \eta dW_t$$
 
@@ -16,7 +16,7 @@ where $\alpha, \eta > 0$ and $W_t$ is a Wiener process.
 
 # OU Replication
 
-We begin the work by replicating the OU process. In Bertram's paper, all varibles are known and constant which makes the replication quite simple. All we need is a brownian motion. To simulate that we are essenitally doing
+We begin the work by replicating the OU process. In Bertram's paper, all variables are known and constant, which makes the replication quite simple. All we need is a Brownian motion. To simulate that we are essentially doing
 
 ```python
 import numpy as np
@@ -27,7 +27,7 @@ def brownian(T, w0=0.0, dt=1e-2, rng=None):
     return w0 + np.concatenate([[0.0], np.cumsum(dW)])
 ```
 
-With the given brownian motion we are then able to run the OU process by predefining our parameters $\alpha, \eta$.
+With the given Brownian motion we are then able to run the OU process by predefining our parameters $\alpha, \eta$.
 
 ```python
 def ou_from_brownian(W, alpha, eta, x0=0.0, dt=1e-2):
@@ -69,7 +69,7 @@ $$
 \mathbb{E}[T] = \pi \left(\operatorname{Erfi}\left(\bar{m} / \sqrt{2}\right) - \operatorname{Erfi}\left(\bar{a} / \sqrt{2}\right)\right)
 $$
 
-Where Erfi is the imaginary error function $\frac{2}{\sqrt{\pi}} \int_0^xe^{t^2}dt$. This can be imported from th special library in scipy.
+where Erfi is the imaginary error function, $\operatorname{Erfi}(x) = \frac{2}{\sqrt{\pi}} \int_0^x e^{t^2}\,dt$. It can be imported from `scipy.special`.
 
 He also shows that
 
@@ -86,7 +86,8 @@ where $\Gamma$ is the gamma function and $\Psi(x) = \psi(x) - \psi(1)$, with $\p
 about here: Bertram defines $\Psi$ as the digamma shifted by $\psi(1)$, not the plain digamma. If you use the plain digamma the
 variance comes out 7-22% too high, which is how we first got it wrong. 
 
-Graphing these results we get 
+Graphing these results we get
+
 ![Figure 1](../results/replication/figures/B1_trade_length.png)
 
 *His Figure 1, the expected value and variance of the trade length. The shape matches, but his E[T] axis goes up to about 1,
@@ -164,7 +165,7 @@ And over a range of bands:
 ![Expected return and variance of return](../results/replication/figures/F9_return_mean_variance.png)
 
 The simulated points sit on the curves. The expected return peaks around $m \approx 0.54$: go narrower and the cost eats the
-profit, go wider and we wait too long between trades. The variance keeps growing as the band widens. This highlights that our code is similar to the given formula. 
+profit, go wider and we wait too long between trades. The variance keeps growing as the band widens. This shows that our simulation matches the formula.
 
 # Optimal strategies
 
@@ -179,13 +180,13 @@ interval until it lands on it. That root is the optimal entry $a$, the exit is $
 $\mu = (m - a - c)/\mathbb{E}[T]$ gives the maximum expected return $\mu^*$. He also gives a closed-form Taylor approximation of
 this (his eq. 14), which we just typed in and evaluated, so we can compare it with the exact root like he does.
 
-**Maximum Sharpe ratio.** He defines the Sharpe ratio as $S = (\frac{\mu - r^*}{\sigma}$ with $r^* = \frac{r_f}{\mathbb{E}[T]}$, so the risk-free rate is
+**Maximum Sharpe ratio.** He defines the Sharpe ratio as $S = \frac{\mu - r^*}{\sigma}$ with $r^* = \frac{r_f}{\mathbb{E}[T]}$, so the risk-free rate is
 counted over the same time as one trade. This also forces $m = -a$, so again there is only one unknown, $a$. Here he doesn't give an equation to solve, he just says
 to maximise $S$ with an optimization routine, so that is what we do: for a given $r_f$ we search over $a$ between a few standard
 deviations out and $-c/2$ (closer than that a trade can't even cover its cost), and take the $a$ with the highest Sharpe
 ratio (`scipy.optimize.minimize_scalar` on $-S$). At that $a$ we then compute $S^*$, $\mu$ and $\sigma^2$ for the table.
 
-Bertram illustrates both with a real example from his earlier paper, a synthetic asset built from ANZ.AX and ANZ.NZ. He does not mention the timeperiod, or method for approximating varibles, however he stated that they had
+Bertram illustrates both with a real example from his earlier paper, a synthetic asset built from ANZ.AX and ANZ.NZ. He does not mention the time period or the method he used to estimate the parameters, but he states that they are
 $\alpha = 180.9670$ and $\eta = 0.1538.$ His Tables 1 and 2 give exact numbers, so this is the cleanest test we have. Here are
 his numbers next to ours:
 
@@ -201,7 +202,7 @@ his numbers next to ours:
 | 0.0175 | -0.0143940 | -0.0143939 | -0.0182670 | -0.0182666 | 0.11961 | 0.11961 |
 | 0.02 | -0.0153880 | -0.0153884 | -0.0199340 | -0.0199341 | 0.09536 | 0.09536 |
 
-*Bertram's Table 1, maximum expected return (our Table T4). Here our result is idenitcal to Bertram's.*
+*Bertram's Table 1, maximum expected return (our Table T4). Here our result is identical to Bertram's.*
 
 | $r_f$ | $a$ (paper) | $a$ (ours) | $S^*$ (paper) | $S^*$ (ours) | $\mu$ (paper) | $\mu$ (ours) | $\sigma^2$ (paper) | $\sigma^2$ (ours) |
 |---|---|---|---|---|---|---|---|---|
@@ -217,7 +218,7 @@ his numbers next to ours:
 
 *Bertram's Table 2, maximum Sharpe ratio with $c = 0.001$ (our Table T5).*
 
-Every number matches to the precision he prints. The only differences are in the last digit of two entries
+Every number matches to the precision he prints. The only differences are in the last digit of a few entries
 ($-0.0133724$ vs $-0.0133720$, for example), which is rounding.
 
 # Bertram's figures
@@ -243,4 +244,4 @@ exact solution for larger costs.*
 
 *His Figure 5. As the risk-free rate goes up we have to wait for bigger deviations, and the best Sharpe ratio falls off fast.*
 
-Comparing our result and figures to Bertram's it is clear that we have replicated the numbers and results he was able to create. 
+Comparing our results and figures with Bertram's, we have replicated the numbers and results in his paper.
