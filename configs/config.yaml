@@ -19,7 +19,7 @@ extension:
   gate: {p0: 0.8, u0: 0.4}
 # --- data (fixed-contract crack spreads, WRDS Datastream)
 data:
-  wrds_user: hjalmarlev
+  wrds_user: your_wrds_username    # change to your own WRDS login (only needed for a fresh data pull)
   local_cache: ~/futspread_data/raw  # used if present instead of a fresh WRDS pull
   codes: {CL: 1986, RB: 2091, HO: 2029}
   dev: ["2010-01-01", "2017-12-31"]

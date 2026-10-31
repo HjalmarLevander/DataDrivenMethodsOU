@@ -10,7 +10,7 @@ results. We therefore reproduce its stated results by (1) evaluating its formula
 
 ## Setup and reproduction (for running in your own environment)
 
-Requirements: Python 3.10 or newer. No market data or WRDS account is needed for the replication.
+Requirements: Python 3.10 or newer. No market data or WRDS account is needed for the replication stage as parameters are supplied by Bertram's paper.
 
 ```bash
 # 1. get the code (unzip the archive, or clone) and enter the folder
@@ -22,17 +22,21 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
 # 3. reproduce Bertram (2010) and run the checks
-python scripts/03_replicate.py       # or: make replicate      (about 10 minutes on 10 cores: every simulation uses Euler steps of 0.0001 sessions)
+python scripts/03_replicate.py       # or: make replicate   (takes about 8-10 minutes)
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 ```
 
 Step 3 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's Figures 1-5) in `results/replication/figures/` (copies are already committed).
-The output is deterministic: the seed is set in `configs/config.yaml`, which holds every parameter.
+The output is deterministic: the seed is set in `configs/config.yaml`, which is where all parameters are located. 
 
 **Extension (optional, preliminary).** `make all` (or scripts `01_get_data.py` -> `04_extend.py` in order) also runs the
 extension. Its market-data part needs the WRDS Datastream futures tables: `01_get_data.py` reads a local copy if
 `data.local_cache` in `configs/config.yaml` points to one, otherwise it pulls from WRDS (requires a WRDS login). Without
-data, `04_extend.py` still runs its simulated part.
+data, `04_extend.py` still runs its simulated part. 
+
+If you run `01_get_data.py` change `wrds_user` inside `configs/config.yaml` to your own WRDS username. 
+
+Note: the extension is still in progress and should not be seen as completed.
 
 ## Pipeline
 
