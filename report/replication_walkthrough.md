@@ -245,3 +245,9 @@ exact solution for larger costs.*
 *His Figure 5. As the risk-free rate goes up we have to wait for bigger deviations, and the best Sharpe ratio falls off fast.*
 
 Comparing our results and figures with Bertram's, we have replicated the numbers and results in his paper.
+
+# Sanity check
+
+![Bertram's strategy on simulated paths](../results/replication/figures/F5_strategy_on_a_path.png)
+
+As a sanity check, which is not in Bertram's paper, we run his strategy on simulated OU paths. Panel (a) shows the buy and sell points on one path. Panel (b) shows the cumulative profit over 200 independent paths: the average follows Bertram's expected return μ·t, and the paths spread around it as his variance predicts.

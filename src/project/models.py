@@ -75,6 +75,36 @@ def trade_times(alpha, eta, a, m, dt, n_trades, seed):
     return out
 
 
+@njit(cache=True)
+def strategy_pnl(alpha, eta, a, m, c, dt, n_days, seed):
+    """Bertram's strategy on one simulated path: buy when X falls to a, sell when it rises to m, then wait flat for a again.
+    Wiener increments and Euler steps of size dt; trades happen when a band is touched; cost c/2 at each fill.
+    Returns the end-of-session price, the cumulative P&L marked to market, and the sessions of each buy and sell."""
+    np.random.seed(seed)
+    steps = int(round(1.0 / dt))
+    keep, kick = 1.0 - alpha * dt, eta * np.sqrt(dt)
+    x, holding, entry, realised = a, False, 0.0, 0.0
+    price, pnl = np.empty(n_days), np.empty(n_days)
+    buys, sells = np.full(n_days, -1), np.full(n_days, -1)
+    nb = ns = 0
+    for d in range(n_days):
+        for _ in range(steps):
+            x = keep * x + kick * np.random.standard_normal()
+            if not holding and x <= a:
+                holding, entry, realised = True, x, realised - c / 2
+                if nb < n_days:
+                    buys[nb] = d
+                    nb += 1
+            elif holding and x >= m:
+                holding, realised = False, realised + (x - entry) - c / 2
+                if ns < n_days:
+                    sells[ns] = d
+                    ns += 1
+        price[d] = x
+        pnl[d] = realised + (x - entry if holding else 0.0)
+    return price, pnl, buys[:nb], sells[:ns]
+
+
 def cycle_times(kappa, s, m, dt, n_cycles, seed):
     """The symmetric case of trade_times: trades -m -> +m -> -m, in units of the stationary sd s."""
     return trade_times(kappa, s * np.sqrt(2 * kappa), -m, m, dt, n_cycles, seed)

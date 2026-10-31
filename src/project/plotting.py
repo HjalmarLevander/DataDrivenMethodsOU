@@ -30,7 +30,7 @@ def replication_figures(T1, T1b, sims, rng):
     """Every replication figure: F0-F9 (our checks) and B1-B5 (Bertram's Figures 1-5)."""
     figure_building_the_ou(rng)
     figure_parameter_grid(rng)
-    figure_strategy(rng)
+    figure_strategy()
     figure_bertram(T1)
     figure_theory_vs_simulation(T1, T1b, sims)
     figure_returns()
@@ -179,33 +179,36 @@ def figure_bertram(T1):
     save(fig, paths.REPL_F / "F1_F3_bertram.png")
 
 
-def figure_strategy(rng, c=0.1 * S):
-    """F5: Bertram's rule on one simulated path (buy at -m*, sell at +m*) and its P&L against the theoretical rate."""
-    m0 = float(M.m_star(S, c))
-    x = M.simulate_ou(1500, K20, S, rng)
-    pos, pnl, buys, sells = 0, np.zeros(len(x)), [], []
-    for t in range(1, len(x)):
-        pnl[t] = pos * (x[t] - x[t - 1])
-        if pos <= 0 and x[t] <= -m0:
-            pnl[t] -= c / 2 if pos == 0 else c
-            pos = 1
-            buys.append(t)
-        elif pos >= 0 and x[t] >= m0:
-            pnl[t] -= c / 2 if pos == 0 else c
-            pos = -1
-            sells.append(t)
+def figure_strategy(c=0.1, n_days=2000, n_paths=200, dt=1e-4):
+    """F5 (sanity check, not in Bertram's paper): his strategy on simulated OU paths. (a) buys and sells on one path;
+    (b) cumulative profit over many independent paths against his expected return mu t and +- 2 sigma sqrt(t)."""
+    from joblib import Parallel, delayed
+    alpha, eta = K20, np.sqrt(2 * K20)                       # half-life 20 sessions, s = 1
+    m = float(M.m_star(1.0, c))
+    a = -m
+    runs = Parallel(n_jobs=-1)(delayed(M.strategy_pnl)(alpha, eta, a, m, c, dt, n_days, SEED + 500 + i) for i in range(n_paths))
+    mu, var = M.return_mean(a, m, c, alpha, eta), M.return_var(a, m, c, alpha, eta)
+    t = np.arange(1, n_days + 1)
     fig, ax = axes(2, w=7)
-    ax[0].plot(x, lw=0.7, c="grey")
-    ax[0].plot(buys, x[buys], "^", c="g", ms=5, label="buy at -m*")
-    ax[0].plot(sells, x[sells], "v", c="r", ms=5, label="sell at +m*")
-    for v in (m0, -m0):
+    price, _, buys, sells = runs[0]
+    show = 400
+    ax[0].plot(price[:show], lw=0.7, c="grey")
+    b, s_ = buys[buys < show], sells[sells < show]
+    ax[0].plot(b, np.full(len(b), a), "^", c="g", ms=6, label="buy at a")         # trades happen intraday, at the band
+    ax[0].plot(s_, np.full(len(s_), m), "v", c="r", ms=6, label="sell at m")
+    for v in (a, m):
         ax[0].axhline(v, ls="--", lw=0.8)
-    ax[0].set(xlabel="session", ylabel="X", title=f"F5a: Bertram's rule, half-life 20, c = 0.1 s, m* = {m0:.2f} s")
-    ax[1].plot(np.cumsum(pnl), label="simulated cumulative P&L")
-    ax[1].plot(np.arange(len(x)) * 2 * float(M.rate(m0, K20, S, c)), ls="--", label="theory: 2 x rate x time (long and short legs)")
-    ax[1].set(xlabel="session", ylabel="P&L (units of s)", title="F5b: realised vs theoretical return")
-    for a in ax:
-        a.legend(fontsize=8)
+    ax[0].set(xlabel="session", ylabel="X (end of session)", title=f"(a) one path: a = {a:.2f}, m = {m:.2f}, c = {c}")
+    pnl = np.array([r[1] for r in runs])
+    for path in pnl:
+        ax[1].plot(t, path, c="grey", lw=0.3, alpha=0.3)
+    ax[1].plot(t, pnl.mean(0), c="k", lw=2, label=f"average of {n_paths} paths")
+    ax[1].plot(t, mu * t, "r--", lw=1.5, label="Bertram: mu t")
+    ax[1].plot(t, mu * t + 2 * np.sqrt(var * t), "r:", lw=1, label="mu t +- 2 sigma sqrt(t)")
+    ax[1].plot(t, mu * t - 2 * np.sqrt(var * t), "r:", lw=1)
+    ax[1].set(xlabel="session", ylabel="cumulative profit (units of s)", title="(b) cumulative profit")
+    for x in ax:
+        x.legend(fontsize=8)
     save(fig, paths.REPL_F / "F5_strategy_on_a_path.png")
 
 
