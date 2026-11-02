@@ -66,14 +66,14 @@ The trade is: we buy at $a$, sell at $m$, and then wait for the process to come 
 $T = T_1 + T_2$, the time to go up plus the time to come back. Bertram shows the expected trade length is
 
 $$
-\mathbb{E}[T] = \pi \left(\operatorname{Erfi}\left(\bar{m} / \sqrt{2}\right) - \operatorname{Erfi}\left(\bar{a} / \sqrt{2}\right)\right)
+\mathbb{E}[T] = \frac{\pi}{\alpha} \left(\operatorname{Erfi}\left(\bar{m} / \sqrt{2}\right) - \operatorname{Erfi}\left(\bar{a} / \sqrt{2}\right)\right)
 $$
 
 where Erfi is the imaginary error function, $\operatorname{Erfi}(x) = \frac{2}{\sqrt{\pi}} \int_0^x e^{t^2}\,dt$. It can be imported from `scipy.special`.
 
 He also shows that
 
-$$\mathbb{V}[T] = w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a)$$
+$$\mathbb{V}[T] = \frac{1}{\alpha^2}\left(w_1(\bar m) - w_1(\bar a) - w_2(\bar m) + w_2(\bar a)\right)$$
 
 with
 
@@ -113,9 +113,10 @@ and so does the standard deviation:
 # Return per unit time
 
 Once we have the trade length, the return is pretty straightforward. Every trade makes the move from entry to exit minus
-the cost, $r = m - a - c$, and it takes a random amount of time $T$. Since the trades are independent, the number of trades
-per unit time is a renewal process, and Bertram uses the renewal results $\mathbb{E}[1/T] \approx 1/\mathbb{E}[T]$ and
-$\mathbb{V}[1/T] \approx \mathbb{V}[T]/\mathbb{E}[T]^3$ to get the expected return and the variance of the return per unit time,
+the cost, $r = m - a - c$, and it takes a random amount of time $T$. Since the trades are independent, the trades form a renewal
+process, so over a long stretch of time the number of completed trades per unit time converges to $1/\mathbb{E}[T]$, and its
+variance per unit time to $\mathbb{V}[T]/\mathbb{E}[T]^3$. Multiplying by the fixed return per trade gives the expected return and the
+variance of the return per unit time,
 
 $$\mu = \frac{m - a - c}{\mathbb{E}[T]}, \qquad \sigma^2 = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
 

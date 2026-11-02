@@ -1,6 +1,7 @@
 # Bertram (2010) replication and an MCMC extension for crack-spread trading
 
 **Paper:** W. K. Bertram (2010), *Analytic solutions for optimal statistical arbitrage trading*, Physica A 389(11), 2234-2243.
+Equation, table and figure numbers in this repository follow the 2009 version of the paper (SSRN 1505073).
 **Team:** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
 Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between symmetric
