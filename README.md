@@ -4,8 +4,11 @@
 **Team:** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
 Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between symmetric
-bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost. It reports no empirical
-results. We therefore reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
+bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost. Further, it also maximizes sharpe.
+
+It reports no empirical results that assumes that unknown non-constant varibles in OU processes are known and constant. The goal of this project is to reproduce the results of Bertram and then extend it by using MCMC to estimate key varibles like $\kappa, \sigma$.
+
+We reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
 (3) checking the formulas against simulated OU first-passage times.
 
 ## Setup and reproduction (for running in your own environment)
