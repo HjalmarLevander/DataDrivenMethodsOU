@@ -1,71 +1,79 @@
-# Bertram (2010) replication and an MCMC extension for crack-spread trading
+# When should we trust a mean-reversion signal?
 
-**Paper:** W. K. Bertram (2010), *Analytic solutions for optimal statistical arbitrage trading*, Physica A 389(11), 2234-2243.
+Bertram (2010) replication and calibrated uncertainty-aware entry for fixed-contract commodity spreads.
+
 **Team:** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
-Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between symmetric
-bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost. Further, it also maximizes sharpe.
+**Paper:** W. K. Bertram, *Analytic solutions for optimal statistical arbitrage trading*, Physica A 389(11), 2234–2243, [published article](https://www.sciencedirect.com/science/article/pii/S0378437110001019).
 
-It reports no empirical results that assumes that unknown non-constant varibles in OU processes are known and constant. The goal of this project is to reproduce the results of Bertram and then extend it by using MCMC to estimate key varibles like $\kappa, \sigma$.
+Bertram derives first-passage trading results under an OU model and illustrates them using an ANZ securities example. We reproduce analytical formulas and supplied-parameter numerical tables. We do not claim to reconstruct the original ANZ market series. Our proposed extension estimates the unknown centre, reversion speed and scale jointly, propagates their uncertainty into trading boundaries, and tests whether filtering adds value beyond trading less.
 
-We reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
-(3) checking the formulas against simulated OU first-passage times.
+## Submission status
 
-## Setup and reproduction (for running in your own environment)
+The primary implementation now lives in `src/project`. `src/ouspread` retains exploratory models and compatibility imports. The default extension uses actual four-chain Metropolis–Hastings, the submitted conditional likelihood, MLE entry candidates/direction, and common frozen MLE exits. The old grid/Gaussian approximation remains explicitly labelled as a legacy exploratory helper.
 
-Requirements: Python 3.10 or newer. No market data or WRDS account is needed for the replication stage as parameters are supplied by Bertram's paper.
+See [the report](report/submission_report.md), [replication detail](report/replication_walkthrough.md), [generated evidence index](report/evidence.md) and [protocol](report/protocol.md). A small synthetic run verifies execution; it does **not** establish calibration or profitability. Full H1 and empirical H2/H3 completion must be checked against saved run manifests.
+
+Holdout access is **unresolved** as of 2 November 2026. Conflicting historical notes are preserved and disclosed. The primary workflow cannot present 2021–2025 as an untouched confirmatory test while that status remains unresolved.
+
+## Install and run without market data
 
 ```bash
-# 1. get the code (unzip the archive, or clone) and enter the folder
-cd DataDrivenMethodsOU
-
-# 2. create a fresh environment and install the package with its dependencies
 python3 -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-
-# 3. reproduce Bertram (2010) and run the checks
-python scripts/03_replicate.py       # or: make replicate   (takes about 8-10 minutes)
-pytest -q tests/test_bertram.py tests/test_no_lookahead.py
+source .venv/bin/activate
+pip install -e '.[dev]'
+make test
+make replicate
+make smoke
+make report
 ```
 
-Step 3 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's Figures 1-5) in `results/replication/figures/` (copies are already committed).
-The output is deterministic: the seed is set in `configs/config.yaml`, which is where all parameters are located. 
+Python 3.10 or newer is required. `make replicate` uses Wiener increments and fine Euler steps, writes seven CSV tables and the analytical figures, and can take several minutes. Figure IDs B1–B5 are local identifiers. `make smoke` exercises joint inference and common execution on one synthetic series; its reduced refit count is saved in its manifest.
 
-**Extension (optional, preliminary).** `make all` (or scripts `01_get_data.py` -> `04_extend.py` in order) also runs the
-extension. Its market-data part needs the WRDS Datastream futures tables: `01_get_data.py` reads a local copy if
-`data.local_cache` in `configs/config.yaml` points to one, otherwise it pulls from WRDS (requires a WRDS login). Without
-data, `04_extend.py` still runs its simulated part. 
+## Full proposal workflow
 
-If you run `01_get_data.py` change `wrds_user` inside `configs/config.yaml` to your own WRDS username. 
+```bash
+make data
+make calibrate                  # 500 paths per core/stress design; substantial computation
+make validate                   # 2018–2020 grid + count-matched controls; freezes protocol
+make evaluate PERIOD=val        # selected validation comparison, not out-of-sample confirmation
+python scripts/04_extend.py --stage robustness --period val
+make report
+```
 
-Note: the extension is still in progress and should not be seen as completed.
+`make all` rebuilds data, replication, full H1, selection, validation comparison and the evidence index in order. It requires licensed inputs. It does not open the unresolved test period. An existing frozen protocol cannot be overwritten silently; preserve it before any deliberate reselection. Repeated validation outcomes are not independent evidence.
 
-## Pipeline
+### Licensed data
 
-| Stage | Script | What it does | Input | Output | Needed for the replication? |
-|---|---|---|---|---|---|
-| 1 | `scripts/01_get_data.py` | copies (or pulls from WRDS) the raw futures contract tables | local copy or WRDS login | `data/raw/` | no |
-| 2 | `scripts/02_build_dataset.py` | builds the gasoline and distillate crack spreads, one delivery month at a time | `data/raw/` | `data/processed/` | no |
-| 3 | `scripts/03_replicate.py` | reproduces Bertram (2010) on simulated OU paths, in five steps (cycle time, convergence, optimal band, variance, Sharpe band) | `configs/config.yaml` | `results/replication/` | **yes, this is the replication** |
-| 4 | `scripts/04_extend.py` | extension (preliminary): estimated parameters, MCMC vs MLE vs z = 2 | config, `data/processed/` | `results/extension/` | no |
+Set `data.local_cache` in `configs/config.yaml`, or configure your own WRDS username for a fresh pull. Do not commit credentials or raw data. The cache needs:
 
-All logic lives in `src/project/`; the scripts only call it. `models.py` holds Bertram's formulas and the OU simulation.
+- `contracts.parquet`, accepting `ltd` or `lasttrddate`;
+- `prices/1986.parquet`, `prices/2091.parquet`, `prices/2029.parquet`;
+- `contract_changes.parquet` for the dated vendor specification audit;
+- normalized `specifications.csv`, with `symbol,effective_from,effective_to,quote_unit,contract_size,source`.
+
+The specification file must be verified against dated vendor/exchange metadata. It must cover every used date without overlap. The currently supported normalized units/sizes are CL `USD/bbl`, 1,000 barrels; RB/HO `USD/gal`, 42,000 gallons. Other units or nonstandard contracts require explicit normalization before evaluation. These values are checked against the supplied metadata, not inferred from profitable backtests. Data construction can report incomplete specifications; market evaluation requires verification.
+
+No missing prices are forward-filled. Previous-session volume means the actual previous common trading session, not the last available contract observation. Missing deadlines are excluded and logged. Negative settlements are retained. Fixed contract identities prevent roll jumps being booked as gains.
 
 ## Results map
 
-| Paper result | Our output | What it shows |
-|---|---|---|
-| Expected cycle time `E[T] = (2 pi / kappa) erfi(m / (sqrt(2) s))` | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
-| (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the simulation (Wiener increments, Euler steps) converges to the formula as the step shrinks: +6.0% at dt 0.01, +0.9% at 0.001, +1.6% +- 1.7% at 0.0001 |
-| Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
-| m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
-| Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |
-| **The replication report** | `report/replication_walkthrough.md` | the write-up: the model, how we simulate it, each result checked against simulation and against Bertram's tables and figures |
-| Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary, for the proposal resubmission; not part of the reproduction |
+| Evidence | Generated artifact |
+|---|---|
+| Mean cycle time and Euler convergence | `results/replication/tables/T1_cycle_time.csv`, `T1b_cycle_time_convergence.csv` |
+| Optimal band: root/table/brute force | `T2_m_star_vs_cost.csv` |
+| Trade-duration variance | `T3_trade_length_variance.csv` |
+| Bertram numerical Tables 1 and 2 | `T4_bertram_table1.csv`, `T5_bertram_table2.csv` |
+| Renewal-reward mean/variance rate | `T6_return_mean_variance.csv` |
+| H1 coverage, widths, failures and errors | `results/extension/tables/<run>/h1_rows.csv`, `h1_summary.csv` |
+| Selection and control matching | `<validation-run>/selection_grid.csv`, `control_selection.csv`, `frozen_protocol.json` |
+| H2/H3, costs and delays | `<market-run>/lag*_cost*_summary.csv`, `trades.csv`, `daily_pnl.csv`, `bootstrap.csv`, `matched_replay.json` |
+| Terminal exposure/accounting | `<run>/*terminal_states.json` |
+| Source/config/input/output identities | `<run>/manifest.json` |
+| Boundary, equity and interval plots | `results/extension/figures/<run>/` |
 
-## Layout
+Historical `A_simulated.csv`, `B_crack_dev.csv` and research logs predate the unified pipeline. Their old method/output definitions differ; they are not current empirical results. The evidence index lists current runs separately.
 
-`src/project/` holds all logic (`models.py` Bertram formulas, simulation, MLE, posterior; `data.py` fixed-contract spreads; `features.py`
-signals; `evaluation.py` backtest and metrics); `scripts/` are thin entry points run in order; `results/` is generated and can be deleted.
-Research code and history: `src/ouspread/` (the research package used by `notebooks/`), `notebooks/hjalmar/` (exploratory scripts; never the source of a reported result), and `report/research_log/` (proposal versions and `DECISIONS.md`, the append-only log of every pre-registration, deviation and result). `tests/test_no_lookahead.py` guards against look-ahead.
+## Structure
+
+The requested seven modules under `src/project` contain paths/provenance, ingestion, signals, estimation, evaluation and plotting. Scripts 01–04 are thin entry points. `data/raw`, `data/interim` and `data/processed` are uncommitted. Generated results live under replication/extension tables and figures. Notebooks are exploratory and are not required to reconstruct final results. Report source and slides are in `report/`.

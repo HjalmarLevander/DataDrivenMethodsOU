@@ -1,0 +1,214 @@
+{
+  "configuration": {
+    "data": {
+      "codes": {
+        "CL": 1986,
+        "HO": 2029,
+        "RB": 2091
+      },
+      "dev": [
+        "2010-01-01",
+        "2017-12-31"
+      ],
+      "local_cache": "~/futspread_data/raw",
+      "test": [
+        "2021-01-01",
+        "2025-12-31"
+      ],
+      "val": [
+        "2018-01-01",
+        "2020-12-31"
+      ],
+      "wrds_user": "your_wrds_username"
+    },
+    "extension": {
+      "bootstrap": {
+        "blocks": [
+          20,
+          10,
+          40
+        ],
+        "n_boot": 5000
+      },
+      "buffer": 5,
+      "calibration": {
+        "half_lives": [
+          5,
+          20,
+          60
+        ],
+        "n_jobs": -1,
+        "paths": 500,
+        "scales": [
+          5.0,
+          2.0
+        ],
+        "windows": [
+          126,
+          252,
+          504
+        ]
+      },
+      "chat": [
+        0.01,
+        0.1
+      ],
+      "controls": {
+        "participation_grid": [
+          0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          1
+        ],
+        "volatility_grid": [
+          0,
+          0.5,
+          0.75,
+          1,
+          1.25,
+          1.5,
+          2,
+          1000000
+        ]
+      },
+      "costs": [
+        0.02,
+        0.05,
+        0.1,
+        0.2
+      ],
+      "execution_lags": [
+        1,
+        2
+      ],
+      "half_lives": [
+        5,
+        20,
+        60
+      ],
+      "hold": 20,
+      "inference": {
+        "iters": 20000,
+        "likelihood": "conditional",
+        "mu_scale": 5.0,
+        "n_chains": 4,
+        "n_draws": 2000,
+        "prior_sd": 1.5,
+        "warmup": 2000
+      },
+      "lag": 1,
+      "n_paths": 40,
+      "primary_cost": 0.05,
+      "refit": 5,
+      "stop": 4.0,
+      "validation": {
+        "fallback": [
+          0.9,
+          0.5
+        ],
+        "min_trades": 30,
+        "p_grid": [
+          0.8,
+          0.9,
+          0.95
+        ],
+        "u_grid": [
+          0.25,
+          0.5,
+          1.0
+        ]
+      },
+      "window": 252
+    },
+    "protocol": {
+      "holdout_status": "unresolved",
+      "note": "Human response on 2026-11-02: prior holdout access unknown. Do not present as untouched.",
+      "reporting_capital_usd": 100000
+    },
+    "replication": {
+      "costs": [
+        0.0,
+        0.02,
+        0.05,
+        0.1,
+        0.2,
+        0.5,
+        1.0
+      ],
+      "dt": 0.0001,
+      "kappas": [
+        0.0347,
+        0.0116
+      ],
+      "m_grid": [
+        0.25,
+        0.5,
+        1.0,
+        1.5
+      ],
+      "n_cycles": 4000,
+      "s": 1.0
+    },
+    "seed": 2010
+  },
+  "configuration_sha256": "d41591bfc4616203ba3ee818375217efe3cbdb9726921dce51fb81f7ae529d82",
+  "created_utc": "2026-11-02T20:49:05.007026+00:00",
+  "evidence_scope": "synthetic execution verification only",
+  "execution_configuration": {
+    "buffer": 5,
+    "cost": 0.05,
+    "decay": null,
+    "decay_mode": "all",
+    "exits": "frozen",
+    "hold": 20,
+    "iters": 20000,
+    "lag": 1,
+    "likelihood": "conditional",
+    "mu_scale": 5.0,
+    "n_chains": 4,
+    "n_draws": 2000,
+    "prior_sd": 1.5,
+    "refit": 63,
+    "stop": 4.0,
+    "vol_stop": false,
+    "warmup": 2000,
+    "window": 252
+  },
+  "figures": {
+    "results/extension/figures/20261102T204905Z_execution_smoke_67658120/boundary_distributions.png": "6f8dcdf8c5fd40ca81de2f178bdc4745a975ba01840e79e2d2afe87905bd47e3",
+    "results/extension/figures/20261102T204905Z_execution_smoke_67658120/equity.png": "05500f66b84ecfa0b825bef0855aabaa804d1d25f6ce152dbba2a89d31f18ff0"
+  },
+  "holdout_status": "unresolved",
+  "inputs": {},
+  "outputs": {
+    "boundary_draws.csv": "d020fc7f9d4270a6090b511ba249b3eda7ca7605a1e19e14f5fbac80e12b7776",
+    "daily_pnl.csv": "fc17220deadfa05e774522c4f63e1bfaa322a7f5b5a35d6fe7214cc4789b70e6",
+    "sampler_diagnostics.json": "5f3012fd40e177691d78af8afdf789d92aecfe73bc96cad4fbae3efe60c0010e",
+    "summary.csv": "536ee2b2ff0c3b2e4a0ce387f3d03db5d2b3551f0b70f6b40d655c76461511a3",
+    "terminal_states.json": "17e315597eaadc585f011da6e3f5662f41f8ee0cd5d8f5dc37fef5c083717246",
+    "trades.csv": "3752782c7bff4dbb34a4e7414021206c88bb7351fe38f08e41d5379086e43ff1"
+  },
+  "run_id": "20261102T204905Z_execution_smoke_67658120",
+  "runtime": {
+    "argv": [
+      "scripts/04_extend.py",
+      "--stage",
+      "smoke"
+    ],
+    "joblib_cpu_limit": "4",
+    "packages": {
+      "joblib": "1.5.1",
+      "matplotlib": "3.10.3",
+      "numba": "0.68.1",
+      "numpy": "2.2.6",
+      "pandas": "2.2.3",
+      "scipy": "1.15.3"
+    },
+    "platform": "Darwin",
+    "python": "3.13.3"
+  },
+  "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+  "status": "complete"
+}

@@ -1,0 +1,201 @@
+{
+  "complete_proposal_h1": false,
+  "configuration": {
+    "data": {
+      "codes": {
+        "CL": 1986,
+        "HO": 2029,
+        "RB": 2091
+      },
+      "dev": [
+        "2010-01-01",
+        "2017-12-31"
+      ],
+      "local_cache": "~/futspread_data/raw",
+      "test": [
+        "2021-01-01",
+        "2025-12-31"
+      ],
+      "val": [
+        "2018-01-01",
+        "2020-12-31"
+      ],
+      "wrds_user": "your_wrds_username"
+    },
+    "extension": {
+      "bootstrap": {
+        "blocks": [
+          20,
+          10,
+          40
+        ],
+        "n_boot": 5000
+      },
+      "buffer": 5,
+      "calibration": {
+        "half_lives": [
+          5,
+          20,
+          60
+        ],
+        "n_jobs": -1,
+        "paths": 500,
+        "scales": [
+          5.0,
+          2.0
+        ],
+        "windows": [
+          126,
+          252,
+          504
+        ]
+      },
+      "chat": [
+        0.01,
+        0.1
+      ],
+      "controls": {
+        "participation_grid": [
+          0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          1
+        ],
+        "volatility_grid": [
+          0,
+          0.5,
+          0.75,
+          1,
+          1.25,
+          1.5,
+          2,
+          1000000
+        ]
+      },
+      "costs": [
+        0.02,
+        0.05,
+        0.1,
+        0.2
+      ],
+      "execution_lags": [
+        1,
+        2
+      ],
+      "half_lives": [
+        5,
+        20,
+        60
+      ],
+      "hold": 20,
+      "inference": {
+        "iters": 20000,
+        "likelihood": "conditional",
+        "mu_scale": 5.0,
+        "n_chains": 4,
+        "n_draws": 2000,
+        "prior_sd": 1.5,
+        "warmup": 2000
+      },
+      "lag": 1,
+      "n_paths": 40,
+      "primary_cost": 0.05,
+      "refit": 5,
+      "stop": 4.0,
+      "validation": {
+        "fallback": [
+          0.9,
+          0.5
+        ],
+        "min_trades": 30,
+        "p_grid": [
+          0.8,
+          0.9,
+          0.95
+        ],
+        "u_grid": [
+          0.25,
+          0.5,
+          1.0
+        ]
+      },
+      "window": 252
+    },
+    "protocol": {
+      "holdout_status": "unresolved",
+      "note": "Human response on 2026-11-02: prior holdout access unknown. Do not present as untouched.",
+      "reporting_capital_usd": 100000
+    },
+    "replication": {
+      "costs": [
+        0.0,
+        0.02,
+        0.05,
+        0.1,
+        0.2,
+        0.5,
+        1.0
+      ],
+      "dt": 0.0001,
+      "kappas": [
+        0.0347,
+        0.0116
+      ],
+      "m_grid": [
+        0.25,
+        0.5,
+        1.0,
+        1.5
+      ],
+      "n_cycles": 4000,
+      "s": 1.0
+    },
+    "seed": 2010
+  },
+  "configuration_sha256": "d41591bfc4616203ba3ee818375217efe3cbdb9726921dce51fb81f7ae529d82",
+  "coverage_includes_nonconverged": true,
+  "created_utc": "2026-11-02T20:49:06.008077+00:00",
+  "designs": [
+    [
+      "ou",
+      20,
+      252,
+      5.0
+    ]
+  ],
+  "evidence_scope": "small verification only",
+  "figures": {
+    "results/extension/figures/20261102T204906Z_h1_smoke_9e2fb69f/boundary_distributions.png": "cdfa6b201e47110b80ea7f8f935a264969f295c0c73b49f4be2d5326cac7b2e0",
+    "results/extension/figures/20261102T204906Z_h1_smoke_9e2fb69f/h1_coverage.png": "2b779336fe1df0928af0a3f3f9606345fb1854b914733914c2d21fb385585b94"
+  },
+  "inputs": {},
+  "interpretation": "Coverage under misspecification is a pseudo-parameter diagnostic, not valid OU calibration",
+  "outputs": {
+    "boundary_draws.csv": "c20134cd9a7f9aa72666348b5398eeb9965aa3d5eb952c0d1ba49ede1f61eeed",
+    "h1_rows.csv": "0b3144024c0e01e43f89c8cc2c9243e12a9a5db52e96edcae97cabfa11185c0c",
+    "h1_summary.csv": "64769b2f5fab2d0a4a8fa89f18b0c6a681e49c1d8b05654b1068941898879158",
+    "rows.jsonl": "32fd8b816288e2396976bbfcacc1979bb3738a32b54a755f3037975665e689b8"
+  },
+  "paths_per_design": 1,
+  "run_id": "20261102T204906Z_h1_smoke_9e2fb69f",
+  "runtime": {
+    "argv": [
+      "-"
+    ],
+    "joblib_cpu_limit": "4",
+    "packages": {
+      "joblib": "1.5.1",
+      "matplotlib": "3.10.3",
+      "numba": "0.68.1",
+      "numpy": "2.2.6",
+      "pandas": "2.2.3",
+      "scipy": "1.15.3"
+    },
+    "platform": "Darwin",
+    "python": "3.13.3"
+  },
+  "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+  "status": "complete"
+}

@@ -1,33 +1,39 @@
-"""Leakage guard: change the data AFTER a cut-off and nothing decided before it may change (fits, entries, exits, P&L)."""
-import importlib.util
+"""Future perturbations cannot alter prior execution or the fitting window."""
 
 import numpy as np
-
-from project import evaluation as E
-from project import models as M
-from project.paths import ROOT
-
-spec = importlib.util.spec_from_file_location("extend", ROOT / "scripts" / "04_extend.py"); ext = importlib.util.module_from_spec(spec); spec.loader.exec_module(ext)
-
-
-def fits(x):
-    return ext.fits_for(x, range(300, 700, 5), 0.03, np.random.default_rng(1))
+import pandas as pd
+from project import evaluation as E, features as F
 
 
 def test_future_perturbation_changes_nothing_before_the_cut():
-    """For many cut points, including the day after each refit: wreck x[cut:]; every fit anchored before the cut and the daily P&L
-    before the cut must be identical. (A one-day look-ahead in the fit window fails this test; checked by mutation.)"""
-    rng = np.random.default_rng(0); x = M.simulate_ou(800, np.log(2) / 15, 1.0, rng); base = fits(x)
-    for cut in (351, 401, 456, 497, 501, 600):
-        y = x.copy(); y[cut:] += rng.normal(0, 3, len(x) - cut) + 5.0; per = fits(y)
-        for p in base:
-            for a in base[p]:
-                if a < cut:
-                    assert np.allclose(base[p][a][:4], per[p][a][:4]), (p, a, cut)
-            assert np.array_equal(E.backtest(x, base[p], 0.03)[0][:cut], E.backtest(y, per[p], 0.03)[0][:cut]), (p, cut)
+    cfg = E.Config(window=30, refit=5)
+    base = E.SyntheticFits(cfg, seed=4, n=180)
+    # Test MLE execution directly; independent quadrature tests cover the sampler.
+    pa, ta = E.run(base, F.mle_policy, cfg, base.calendar[0], base.calendar[-1])
+    for cut in (60, 91, 120):
+        changed = E.SyntheticFits(cfg, seed=4, n=180)
+        month = next(iter(changed.series))
+        changed.series[month].loc[changed.calendar[cut] :, "level"] += 100
+        pb, tb = E.run(changed, F.mle_policy, cfg, changed.calendar[0], changed.calendar[-1])
+        np.testing.assert_array_equal(pa.iloc[:cut], pb.iloc[:cut])
+        pd.testing.assert_frame_equal(
+            ta[ta.exit_fill < base.calendar[cut]].reset_index(drop=True),
+            tb[tb.exit_fill < base.calendar[cut]].reset_index(drop=True),
+        )
+        before = base.calendar[cut - 1]
+        np.testing.assert_array_equal(
+            base.window(month, before)[0], changed.window(month, before)[0]
+        )
 
 
 def test_fills_are_next_session():
-    x = np.r_[np.zeros(260), -5.0, -5.0, 0.0, 0.0, 0.0]                        # signal at 260; P&L must start only from the fill at 261
-    pnl, tr, _ = E.backtest(x, {259: (0.0, 1.0, 10.0, 1.0, None)}, 0.0)
-    assert pnl[:262].sum() == 0 and pnl[262] == 5.0
+    cfg = E.Config(window=3)
+    fits = E.SyntheticFits(cfg, seed=0, n=12)
+    month = next(iter(fits.series))
+    fits.series[month]["level"] = np.r_[np.zeros(4), -2, -2, 1, 1, 1, 1, 1, 1]
+    fits.mle = lambda *a: (0.0, 1.0, 0.03, 1.0)
+    pnl, tr = E.run(fits, F.mle_policy, cfg, fits.calendar[0], fits.calendar[-1])
+    assert pnl.iloc[:5].sum() == 0
+    assert pnl.iloc[5] == -0.025
+    assert pnl.iloc[6] == 3
+    assert tr.iloc[0].fill == fits.calendar[5]

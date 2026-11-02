@@ -67,31 +67,14 @@ _USTAR = _build_ustar()
 
 
 def m_star(s, c: float):
-    """Optimal entry half-width for stationary sd `s` and round-trip cost `c`.
-
-    Vectorised over `s`, which is what makes a posterior sweep cheap: push a
-    whole array of posterior draws of s through in one call to get p(m* | D).
-    """
-    s = np.asarray(s, float)
-    chat = np.clip(c / (np.sqrt(2.0) * s), _CH[0], _CH[-1])
-    return np.sqrt(2.0) * s * np.interp(np.log(chat), np.log(_CH), _USTAR)
+    """Shared domain-safe proposal solver."""
+    from project.models import m_star as solve
+    return solve(s, c)
 
 
 def m_star_exact(s: float, c: float) -> float:
-    """Reference solver: Brent root of the Dawson fixed point. Scalar only.
-
-    Slower than `m_star` but makes no interpolation error, so the tests use it
-    to bound the table's error.
-    """
-    if s <= 0:
-        raise ValueError("s must be positive")
-
-    def g(m: float) -> float:
-        return m - c / 2.0 - np.sqrt(2.0) * s * dawsn(m / (np.sqrt(2.0) * s))
-
-    lo = c / 2.0 + 1e-12
-    hi = c / 2.0 + 20.0 * s
-    return float(brentq(g, lo, hi, xtol=1e-14, rtol=1e-14))
+    from project.models import m_star_foc
+    return m_star_foc(s, c)
 
 
 # ----------------------------------------------------------------- objectives

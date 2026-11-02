@@ -1,0 +1,46 @@
+[
+  {
+    "completed_net": 8.091973629333417,
+    "cost": 0.05,
+    "open_net": 0.0,
+    "pending_order": null,
+    "policy": "z2",
+    "reconciliation_error": -1.7763568394002505e-15,
+    "spread": "synthetic",
+    "terminal_mark": null,
+    "terminal_position": null
+  },
+  {
+    "completed_net": 17.89217571296943,
+    "cost": 0.05,
+    "open_net": 0.0,
+    "pending_order": null,
+    "policy": "mle",
+    "reconciliation_error": -3.552713678800501e-15,
+    "spread": "synthetic",
+    "terminal_mark": null,
+    "terminal_position": null
+  },
+  {
+    "completed_net": 17.89217571296943,
+    "cost": 0.05,
+    "open_net": 0.0,
+    "pending_order": null,
+    "policy": "plugin",
+    "reconciliation_error": -3.552713678800501e-15,
+    "spread": "synthetic",
+    "terminal_mark": null,
+    "terminal_position": null
+  },
+  {
+    "completed_net": 0.0,
+    "cost": 0.05,
+    "open_net": 0.0,
+    "pending_order": null,
+    "policy": "filter",
+    "reconciliation_error": 0.0,
+    "spread": "synthetic",
+    "terminal_mark": null,
+    "terminal_position": null
+  }
+]

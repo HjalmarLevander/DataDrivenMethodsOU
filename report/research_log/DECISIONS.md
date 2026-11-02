@@ -1228,3 +1228,13 @@ Annualised Sharpe / Sortino of per-window net P&L (21-session windows; Sharpe SE
 cells, lower in 7, one tie; differences 0.0-0.2, far inside one SE. Per-window volatility of the OU rule equals the matched z-rule's (0.70-1.16 vs 0.70-1.16)
 and exceeds z = 2's: no sign of lower risk from smarter entries. Pattern not pre-registered (hypothesis only): with weights refit every 21 sessions the MCMC
 version has a higher Sharpe than the MLE version in all 4 groups (energy -0.90 vs -1.23, grains -0.07 vs -0.21, large caps -0.27 vs -0.48, oil +0.40 vs +0.07).
+
+## 2026-11-02 — Submission integration and access-status reconciliation
+
+The delivered `src/project` workflow now uses the submitted conditional likelihood, proper development-fixed centre/scale priors, actual four-chain MH and common frozen MLE exits. The former simplified posterior remains a labelled exploratory approximation. Shared research imports point to the delivered implementation so fixes do not diverge.
+
+The user answered that prior access to 2021–2025 outcomes is unknown. This supersedes current reliance on historical claims that the holdout is untouched; it does not rewrite what was recorded at the time. No new holdout evaluation was performed during integration. Development/validation comparisons must remain labelled with their actual selection history.
+
+The posterior plug-in is excluded if its proposed entry is already beyond the common MLE profit target; this is an explicit additional admissibility rule. End-of-sample positions are marked and carried with an accounting reconciliation. Approximate probability MCSE is flagged near the entry cutoff. Independent activity/volatility controls are selected on validation by trade-count proximity, with deterministic tie rules; synchronized moving-block inference preserves shared CL exposure.
+
+Historical calibration logs report 500 paths per cell, but their complete path rows/configuration are not tracked. They are not relabelled as results from the current code. New run manifests distinguish full calibration, synthetic verification and empirical evaluation. Missing licensed inputs and dated specification evidence remain visible in the submission status.

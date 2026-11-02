@@ -1,0 +1,10 @@
+{
+  "errors": 0,
+  "failures": 0,
+  "passed": 122,
+  "skip_reason": "Licensed Datastream inputs unavailable",
+  "skipped": 10,
+  "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+  "suite": "pytest, including independent quadrature and data-free workflow regression tests",
+  "tests": 132
+}

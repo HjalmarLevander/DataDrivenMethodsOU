@@ -1,0 +1,38 @@
+{
+  "holdout_status": "unresolved",
+  "missing_raw_inputs": [
+    "contracts.parquet",
+    "prices/1986.parquet",
+    "prices/2091.parquet",
+    "prices/2029.parquet"
+  ],
+  "runs": [
+    {
+      "artifacts_verified": true,
+      "complete_proposal_h1": false,
+      "current_source": true,
+      "run": "20261102T204905Z_execution_smoke_67658120",
+      "scope": "synthetic execution verification only",
+      "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+      "status": "complete"
+    },
+    {
+      "artifacts_verified": true,
+      "complete_proposal_h1": false,
+      "current_source": true,
+      "run": "20261102T204906Z_h1_smoke_9e2fb69f",
+      "scope": "small verification only",
+      "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+      "status": "complete"
+    },
+    {
+      "artifacts_verified": true,
+      "complete_proposal_h1": false,
+      "current_source": true,
+      "run": "20261102T205005Z_h1_calibration_ae7ad690",
+      "scope": "unspecified",
+      "source_sha256": "caf030870303a4aaf3ddd46b189ec665764b158aa083bd4f4657c9dde300d8e7",
+      "status": "running"
+    }
+  ]
+}

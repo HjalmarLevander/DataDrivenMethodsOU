@@ -1,27 +1,124 @@
 seed: 2010
-# --- replication: Bertram (2010), symmetric OU trading cycle -m -> +m -> -m
 replication:
-  kappas: [0.0347, 0.0116]        # half-lives 20 and 60 sessions
-  s: 1.0                          # stationary sd (units of the spread)
-  m_grid: [0.25, 0.5, 1.0, 1.5]   # band half-widths, in units of s
-  costs: [0.0, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]   # round-trip cost, units of s
-  dt: 0.0001                      # Euler step (sessions) for all simulations
-  n_cycles: 4000                  # simulated cycles per cell
-# --- extension (simulated OU): MCMC posterior vs MLE vs running-average z rule
+  kappas:
+  - 0.0347
+  - 0.0116
+  s: 1.0
+  m_grid:
+  - 0.25
+  - 0.5
+  - 1.0
+  - 1.5
+  costs:
+  - 0.0
+  - 0.02
+  - 0.05
+  - 0.1
+  - 0.2
+  - 0.5
+  - 1.0
+  dt: 0.0001
+  n_cycles: 4000
 extension:
-  half_lives: [5, 20, 60]
-  chat: [0.01, 0.1]               # c / (sqrt(2) s)
+  half_lives:
+  - 5
+  - 20
+  - 60
+  chat:
+  - 0.01
+  - 0.1
   window: 252
   refit: 5
   hold: 20
   stop: 4.0
   n_paths: 40
-  gate: {p0: 0.8, u0: 0.4}
-# --- data (fixed-contract crack spreads, WRDS Datastream)
+  primary_cost: 0.05
+  costs:
+  - 0.02
+  - 0.05
+  - 0.1
+  - 0.2
+  lag: 1
+  buffer: 5
+  execution_lags:
+  - 1
+  - 2
+  inference:
+    likelihood: conditional
+    n_draws: 2000
+    n_chains: 4
+    warmup: 2000
+    iters: 20000
+    prior_sd: 1.5
+    mu_scale: 5.0
+  validation:
+    p_grid:
+    - 0.8
+    - 0.9
+    - 0.95
+    u_grid:
+    - 0.25
+    - 0.5
+    - 1.0
+    min_trades: 30
+    fallback:
+    - 0.9
+    - 0.5
+  controls:
+    participation_grid:
+    - 0
+    - 0.1
+    - 0.25
+    - 0.5
+    - 0.75
+    - 1
+    volatility_grid:
+    - 0
+    - 0.5
+    - 0.75
+    - 1
+    - 1.25
+    - 1.5
+    - 2
+    - 1000000
+  bootstrap:
+    blocks:
+    - 20
+    - 10
+    - 40
+    n_boot: 5000
+  calibration:
+    paths: 500
+    scales:
+    - 5.0
+    - 2.0
+    half_lives:
+    - 5
+    - 20
+    - 60
+    windows:
+    - 126
+    - 252
+    - 504
+    n_jobs: -1
 data:
-  wrds_user: your_wrds_username    # change to your own WRDS login (only needed for a fresh data pull)
-  local_cache: ~/futspread_data/raw  # used if present instead of a fresh WRDS pull
-  codes: {CL: 1986, RB: 2091, HO: 2029}
-  dev: ["2010-01-01", "2017-12-31"]
-  val: ["2018-01-01", "2020-12-31"]
-  test: ["2021-01-01", "2025-12-31"]
+  wrds_user: your_wrds_username
+  local_cache: ~/futspread_data/raw
+  codes:
+    CL: 1986
+    RB: 2091
+    HO: 2029
+  dev:
+  - '2010-01-01'
+  - '2017-12-31'
+  val:
+  - '2018-01-01'
+  - '2020-12-31'
+  test:
+  - '2021-01-01'
+  - '2025-12-31'
+protocol:
+  holdout_status: unresolved
+  reporting_capital_usd: 100000
+  note: 'Human response on 2026-11-02: prior holdout access unknown. Do not present
+    as untouched.'

@@ -1,3 +1,5 @@
+> Scope: this document covers the analytical/numerical replication. The proposed Bayesian extension and its evidence status are in [submission_report.md](submission_report.md) and [evidence.md](evidence.md). The published article includes an ANZ market illustration; we reproduce supplied-parameter formulas and tables, not the ANZ source price series. [Published paper](https://www.sciencedirect.com/science/article/pii/S0378437110001019).
+
 # Bertram (2010) Replication
 
 The idea behind Bertram is that we can mathematically derive the best time to trade a process that follows an Ornstein-Uhlenbeck (OU) process. 
@@ -90,32 +92,26 @@ Graphing these results we get
 
 ![Figure 1](../results/replication/figures/B1_trade_length.png)
 
-*His Figure 1, the expected value and variance of the trade length. The shape matches, but his E[T] axis goes up to about 1,
-while his own eq. (9) gives 0.30 at the widest band, which is what we plot. Since his formulas reproduce his tables exactly,
-we think the scale on that plot is off rather than the formula.*
+*Repository figure B1: first-passage mean and variance surfaces generated from the checked equations.
+Figure identifiers in this repository are local identifiers; they should not be treated as a mapping to the published
+article's figure numbers. Numerical table comparisons use the example parameters reported in the paper.*
 
-<!-- To check these we simulate trades straight from the OU process and compare. The mean lines up with the formula (Table T1),
+To check these we simulate trades straight from the OU process and compare. The mean lines up with the formula (Table T1),
 and so does the standard deviation:
 
-| half-life | $\bar m$ | Bertram's formula | simulated |
-|---|---|---|---|
-| 20 | 0.25 | 38.8 | 38.2 ± 0.4 |
-| 20 | 0.5 | 58.3 | 58.4 ± 0.7 |
-| 20 | 1 | 105.4 | 105.9 ± 1.2 |
-| 20 | 1.5 | 196.9 | 207.1 ± 2.3 |
-| 60 | 0.25 | 116.0 | 117.5 ± 1.3 |
-| 60 | 0.5 | 174.3 | 170.1 ± 1.9 |
-| 60 | 1 | 315.4 | 313.5 ± 3.5 |
-| 60 | 1.5 | 588.9 | 582.5 ± 6.5 |
+The generated [Table T3](../results/replication/tables/T3_trade_length_variance.csv) reports the theoretical and simulated
+standard deviations and a fourth-moment delta-method Monte Carlo standard error. Passage times are skewed; the
+normal-duration shortcut sd/sqrt(2N) understates uncertainty. All 4,000 cycles per cell and the fixed seed are recorded
+in the replication configuration; numerical differences are reported rather than hidden.
 
-*Standard deviation of the trade length in sessions (Table T3), 4000 simulated trades per row.* -->
 
 # Return per unit time
 
 Once we have the trade length, the return is pretty straightforward. Every trade makes the move from entry to exit minus
 the cost, $r = m - a - c$, and it takes a random amount of time $T$. Since the trades are independent, the number of trades
-per unit time is a renewal process, and Bertram uses the renewal results $\mathbb{E}[1/T] \approx 1/\mathbb{E}[T]$ and
-$\mathbb{V}[1/T] \approx \mathbb{V}[T]/\mathbb{E}[T]^3$ to get the expected return and the variance of the return per unit time,
+per unit time is governed by a renewal-reward process. Its long-run mean reward rate is $r/\mathbb{E}[T]$,
+and its asymptotic variance rate is $r^2\mathbb{V}[T]/\mathbb{E}[T]^3$. These are renewal limits, not identities for
+the mean or variance of the reciprocal duration. Thus,
 
 $$\mu = \frac{m - a - c}{\mathbb{E}[T]}, \qquad \sigma^2 = \frac{(m - a - c)^2\,\mathbb{V}[T]}{\mathbb{E}[T]^3} .$$
 
@@ -125,27 +121,13 @@ our return over any given period bounces around $\mu$.
 In code all of this is only a few lines (the real versions are in `src/project/models.py`):
 
 ```python
-def bar(level, alpha, eta):                      # Bertram's rescaled level
-    return level * sqrt(2 * alpha) / eta
+from project.models import trade_length_mean, trade_length_var, return_mean, return_var
 
-def E_T(a, m, alpha, eta):                       # expected trade length
-    return pi * (erfi(bar(m) / sqrt(2)) - erfi(bar(a) / sqrt(2))) / alpha
-
-def V_T(a, m, alpha, eta):                       # variance of trade length
-    def w1(z):
-        up   = sum(gamma(k / 2) * (sqrt(2) * z) ** k / factorial(k) for k in 1..K)
-        down = sum((-1) ** k * gamma(k / 2) * (sqrt(2) * z) ** k / factorial(k) for k in 1..K)
-        return (up / 2) ** 2 - (down / 2) ** 2
-    def w2(z):
-        return sum(gamma(j / 2) * (digamma(j / 2) - digamma(1)) * (sqrt(2) * z) ** j / factorial(j)
-                   for j in 1, 3, 5, ..., 2K - 1)
-    return (w1(bar(m)) - w1(bar(a)) - w2(bar(m)) + w2(bar(a))) / alpha ** 2
-
-def E_return(a, m, c, alpha, eta):               # expected return per unit time
-    return (m - a - c) / E_T(a, m, alpha, eta)
-
-def V_return(a, m, c, alpha, eta):               # variance of return per unit time
-    return (m - a - c) ** 2 * V_T(a, m, alpha, eta) / E_T(a, m, alpha, eta) ** 3
+alpha, eta, a, m, cost = 0.03, 0.2, -0.4, 0.4, 0.05
+expected_cycle = trade_length_mean(a, m, alpha, eta)
+cycle_variance = trade_length_var(a, m, alpha, eta)
+mean_rate = return_mean(a, m, cost, alpha, eta)
+variance_rate = return_var(a, m, cost, alpha, eta)
 ```
 
 To check these we simulate 10,000 trades, string them together into one long timeline, and cut it into blocks about 40
@@ -223,28 +205,28 @@ Every number matches to the precision he prints. The only differences are in the
 
 # Bertram's figures
 
-We also redrew his figures with the same parameters.
+We also generated analytical figures using the same parameters. B1–B5 are repository identifiers, not published figure numbers.
 
 
 ![Figure 2](../results/replication/figures/B2_return.png)
 
-*His Figure 2, the expected return and the variance of the return. The expected return peaks near 0.5 at narrow symmetric
+*Repository figure B2, the expected return and the variance of the return. The expected return peaks near 0.5 at narrow symmetric
 bands, and the variance has the two-humped shape symmetric around $m = -a$ that he points out.*
 
 ![Figure 3](../results/replication/figures/B3_sharpe.png)
 
-*His Figure 3, the Sharpe ratio with $r_f = 0.01$, peaking a bit under 4.*
+*Repository figure B3, the Sharpe ratio with $r_f = 0.01$, peaking a bit under 4.*
 
 ![Figure 4](../results/replication/figures/B4_optimal_entry_vs_cost.png)
 
-*His Figure 4. The optimal entry moves further out as costs go up, and the Taylor approximation (dashed) drifts away from the
+*Repository figure B4. The optimal entry moves further out as costs go up, and the Taylor approximation (dashed) drifts away from the
 exact solution for larger costs.*
 
 ![Figure 5](../results/replication/figures/B5_sharpe_vs_riskfree.png)
 
-*His Figure 5. As the risk-free rate goes up we have to wait for bigger deviations, and the best Sharpe ratio falls off fast.*
+*Repository figure B5. As the risk-free rate goes up we have to wait for bigger deviations, and the best Sharpe ratio falls off fast.*
 
-Comparing our results and figures with Bertram's, we have replicated the numbers and results in his paper.
+These checks reproduce the reported numerical table entries and illustrate the analytical formulas. They do not reproduce the original ANZ price series or its estimation sample.
 
 # Sanity check
 

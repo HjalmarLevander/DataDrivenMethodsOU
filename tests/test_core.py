@@ -3,6 +3,7 @@
 Everything downstream assumes core/ is correct, so these tests are the
 foundation the rest of the project stands on.
 """
+
 import numpy as np
 import pytest
 
@@ -10,8 +11,7 @@ from ouspread.core import bertram, ou
 
 
 class TestBertramThreshold:
-    @pytest.mark.parametrize("s,c", [(0.02, 0.003), (0.01, 0.001),
-                                     (0.03, 0.006), (0.02, 0.012)])
+    @pytest.mark.parametrize("s,c", [(0.02, 0.003), (0.01, 0.001), (0.03, 0.006), (0.02, 0.012)])
     def test_table_matches_exact_solver(self, s, c):
         """The fast interpolation table must agree with the Brent root-find."""
         fast = float(bertram.m_star(s, c))
@@ -20,8 +20,12 @@ class TestBertramThreshold:
 
     def test_known_values(self):
         """Regression values from the derivation note (docs/derivation_m_star.md)."""
-        for s, c, expected in [(0.02, 0.003, 0.012479), (0.01, 0.001, 0.005417),
-                               (0.03, 0.006, 0.020718), (0.02, 0.012, 0.020668)]:
+        for s, c, expected in [
+            (0.02, 0.003, 0.012479),
+            (0.01, 0.001, 0.005417),
+            (0.03, 0.006, 0.020718),
+            (0.02, 0.012, 0.020668),
+        ]:
             assert bertram.m_star_exact(s, c) == pytest.approx(expected, rel=1e-4)
 
     def test_depends_on_kappa_only_through_s(self):
@@ -48,10 +52,17 @@ class TestBertramThreshold:
         ms = [float(bertram.m_star(0.02, c)) for c in [0.0005, 0.003, 0.01, 0.03]]
         assert all(b > a for a, b in zip(ms, ms[1:]))
 
-    def test_threshold_scales_with_s(self):
-        """At zero cost m* is exactly proportional to s."""
-        r = bertram.m_star(0.04, 1e-9) / bertram.m_star(0.02, 1e-9)
-        assert r == pytest.approx(2.0, rel=1e-3)
+    def test_threshold_scales_when_price_and_cost_units_change(self):
+        """Changing monetary units scales BOTH s and c by the same factor."""
+        for cost in (1e-9, 0.003):
+            assert bertram.m_star(0.04, 2 * cost) == pytest.approx(
+                2 * bertram.m_star(0.02, cost), rel=1e-10
+            )
+
+    def test_small_positive_cost_has_the_correct_cube_root_limit(self):
+        # Fixed nonzero c does not give linear scaling in s; old clipping hid this.
+        ratio = bertram.m_star(0.04, 1e-9) / bertram.m_star(0.02, 1e-9)
+        assert ratio == pytest.approx(2 ** (2 / 3), rel=1e-3)
 
 
 class TestOU:
