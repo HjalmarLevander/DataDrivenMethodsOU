@@ -1,0 +1,53 @@
+{
+ "n_cells": 36,
+ "best_cell": "('crsp', 'vol target', 'LOW-W')",
+ "observed": 0.5293309817071884,
+ "shared": {
+  "median": 0.38327753867927294,
+  "p95": 0.7761124601506976,
+  "p_value": 0.24866666666666667
+ },
+ "independent": {
+  "median": 0.5411841454219315,
+  "p95": 0.8564996791910012,
+  "p_value": 0.5383333333333333
+ },
+ "per_cell": {
+  "crsp|primary|LOW-W": 0.20110504638257218,
+  "crsp|vol target|LOW-W": 0.5293309817071884,
+  "crsp|primary|HIGH-W": 0.161072475032218,
+  "crsp|vol target|HIGH-W": 0.1746584991483873,
+  "crsp|primary|ALL": 0.22573773240933323,
+  "crsp|vol target|ALL": 0.4838914554105017,
+  "crsp|no news filter|LOW-W": 0.3341002949479349,
+  "crsp|no news filter|HIGH-W": 0.41244019678492927,
+  "crsp|no news filter|ALL": 0.45473490370492964,
+  "crsp|hold 10|LOW-W": -0.21591569483083667,
+  "crsp|hold 10|HIGH-W": -0.06784868183108746,
+  "crsp|hold 10|ALL": -0.1836094896033562,
+  "crsp|VIX scaled|LOW-W": 0.12036953007089957,
+  "crsp|VIX scaled|HIGH-W": 0.18450671069621985,
+  "crsp|VIX scaled|ALL": 0.1877420439779388,
+  "crsp|Bertram band|LOW-W": 0.40358504374618054,
+  "crsp|Bertram band|HIGH-W": -0.12385710607837033,
+  "crsp|Bertram band|ALL": 0.17999371008357726,
+  "etf|primary|LOW-W": 0.26175899996191265,
+  "etf|vol target|LOW-W": 0.2361119466109986,
+  "etf|primary|HIGH-W": -0.02757129365933592,
+  "etf|vol target|HIGH-W": -0.14566723362275835,
+  "etf|primary|ALL": 0.13055457477273846,
+  "etf|vol target|ALL": 0.054324970191560996,
+  "etf|no news filter|LOW-W": 0.31082321565003596,
+  "etf|no news filter|HIGH-W": 0.11389731750519204,
+  "etf|no news filter|ALL": 0.23141134133750976,
+  "etf|hold 10|LOW-W": 0.0845686848104296,
+  "etf|hold 10|HIGH-W": -0.20058101054859467,
+  "etf|hold 10|ALL": -0.06181941231912149,
+  "etf|VIX scaled|LOW-W": 0.2495975735047802,
+  "etf|VIX scaled|HIGH-W": -0.014489776985202173,
+  "etf|VIX scaled|ALL": 0.12360189311589934,
+  "etf|Bertram band|LOW-W": -0.17009160328827524,
+  "etf|Bertram band|HIGH-W": -0.31071607170242005,
+  "etf|Bertram band|ALL": -0.27214956280551894
+ }
+}

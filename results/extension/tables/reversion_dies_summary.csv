@@ -1,0 +1,15 @@
+world,policy,sharpe,pnl_before,pnl_after,pnl_after_se,aside_before,aside_after,days_to_aside,never_aside
+control,window plug-in,1.716,37.724,55.794,0.761,0.0,0.0,,1.0
+control,K1 posterior,1.716,37.724,55.794,0.761,0.0,0.0,55.0,0.99
+control,K2 shadow P&L,1.716,37.724,55.794,0.761,0.0,0.0,,1.0
+control,K3 drawdown stop,1.716,37.724,55.794,0.761,0.0,0.0,,1.0
+control,oracle,1.856,40.014,60.05,0.822,0.0,0.0,,1.0
+control,PathMCMC plug-in,1.785,38.595,57.52,0.815,0.0,0.0,,1.0
+control,PathMCMC gate 0.8,1.841,35.438,52.957,0.697,0.0,0.0,,1.0
+break,window plug-in,0.615,36.238,-3.347,1.463,0.0,0.0,,1.0
+break,K1 posterior,0.59,36.238,-3.025,1.368,0.0,0.304,161.0,0.0
+break,K2 shadow P&L,0.726,36.238,-1.926,1.111,0.0,0.34,569.5,0.24
+break,K3 drawdown stop,0.739,36.238,-0.942,1.042,0.0,0.464,634.0,0.18
+break,oracle,1.086,39.213,0.1,0.196,0.0,0.0,,1.0
+break,PathMCMC plug-in,0.722,38.089,-2.224,1.474,0.0,0.0,,1.0
+break,PathMCMC gate 0.8,0.95,34.558,-0.046,0.614,0.0,0.0,,1.0

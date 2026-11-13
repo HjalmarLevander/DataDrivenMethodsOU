@@ -1,0 +1,451 @@
+<title>Selective Pairs Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: the same research-note column as "Where Reversion Lives": a verdict, the bias checklist, then each result as a figure with its table. */
+:root {
+  --bg: #f4f6f8; --paper: #fcfcfb; --ink: #151a21; --ink-2: #48505c; --muted: #7b828c; --rule: #dde2e8;
+  --accent: #1c5cab; --accent-wash: #e6eefa; --s1: #2a78d6; --s2: #eb6834; --null: #9aa0a8; --grid: #e3e6ea; --axis: #bfc5cc;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #101317; --paper: #1a1a19; --ink: #eceef1; --ink-2: #b8bec7; --muted: #8b919a; --rule: #2a2f36;
+    --accent: #86b6ef; --accent-wash: #17263a; --s1: #3987e5; --s2: #d95926; --null: #6f757d; --grid: #2c2c2a; --axis: #3d3f42; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #101317; --paper: #1a1a19; --ink: #eceef1; --ink-2: #b8bec7; --muted: #8b919a; --rule: #2a2f36;
+  --accent: #86b6ef; --accent-wash: #17263a; --s1: #3987e5; --s2: #d95926; --null: #6f757d; --grid: #2c2c2a; --axis: #3d3f42; color-scheme: dark; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--body); }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+header { display: grid; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 24px; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 clamp(34px, 6vw, 48px)/1.05 var(--display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.dek { font-size: 18px; color: var(--ink-2); margin: 0; max-width: 62ch; }
+h2 { font: 600 26px/1.15 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--body); margin: 0; }
+section { display: grid; gap: 14px; min-width: 0; }
+p { margin: 0; max-width: 66ch; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.tk { font-family: var(--mono); font-size: .92em; }
+.verdict { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; display: grid; gap: 10px; }
+.verdict .big { font: 600 22px/1.25 var(--display); }
+.verdict ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.note { font-size: 14px; color: var(--ink-2); }
+figure { margin: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 16px 12px; display: grid; gap: 10px; min-width: 0; }
+figcaption { font-size: 14px; color: var(--ink-2); max-width: 66ch; }
+.fig-title { font: 600 15px/1.35 var(--body); }
+.chart { width: 100%; min-width: 0; }
+.chart svg { display: block; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.sw.line { width: 16px; height: 2px; border-radius: 1px; }
+.sw.s1 { background: var(--s1); } .sw.s2 { background: var(--s2); }
+details { font-size: 14px; }
+summary { cursor: pointer; color: var(--accent); font-weight: 500; width: fit-content; }
+.tbl { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { font-weight: 600; color: var(--ink-2); font-size: 12.5px; }
+th:first-child, td:first-child { text-align: left; }
+.bias td { white-space: normal; text-align: left; vertical-align: top; }
+.bias td:first-child { font-weight: 600; white-space: nowrap; }
+.callout { border-left: 3px solid var(--accent); background: var(--accent-wash); padding: 12px 16px; border-radius: 0 4px 4px 0; max-width: 66ch; }
+.uses { display: grid; gap: 14px; }
+.uses article { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; display: grid; gap: 6px; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--axis); stroke-width: 1; }
+.target { stroke: var(--ink-2); stroke-width: 1; }
+.ci { stroke: var(--axis); stroke-width: 2; }
+.tick { fill: var(--muted); font: 400 11.5px var(--body); font-variant-numeric: tabular-nums; }
+.glabel { fill: var(--ink); font: 500 13px var(--body); }
+.gsub { fill: var(--muted); font: 400 11.5px var(--body); }
+.val { fill: var(--ink); font: 600 12.5px var(--body); font-variant-numeric: tabular-nums; }
+.tlabel { fill: var(--ink-2); font: 500 12px var(--body); }
+.end-label { fill: var(--ink-2); font: 500 12.5px var(--body); }
+.panel-title { fill: var(--ink); font: 600 13px var(--body); }
+.s1 { fill: var(--s1); } .s2 { fill: var(--s2); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line.s1 { stroke: var(--s1); } .line.s2 { stroke: var(--s2); }
+.dot { stroke: var(--paper); stroke-width: 2; }
+.cross { stroke: var(--muted); stroke-width: 1; }
+.hit { fill: transparent; }
+.mark:hover .bar, .mark:focus .bar { opacity: .82; }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: grid; gap: 4px; max-width: 280px; }
+.tip-title { color: var(--ink-2); font-weight: 500; }
+.tip-row { display: flex; align-items: center; gap: 8px; }
+.tip-key { width: 14px; height: 2px; border-radius: 1px; background: var(--muted); flex: none; }
+.tip-key.s1 { background: var(--s1); } .tip-key.s2 { background: var(--s2); }
+.tip-row strong { font-variant-numeric: tabular-nums; }
+.tip-label { color: var(--ink-2); }
+@media (max-width: 520px) { body { font-size: 15.5px; } .dek { font-size: 16.5px; } figure { padding: 12px 10px 10px; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Pre-registered test · development data only · 7 November 2026</div>
+    <h1>Selective Pairs Test</h1>
+    <p class="dek">The most promising lead from <a href="https://claude.ai/artifact/UY9bJ5QuyUKDQeoGj3WwKe">Where Reversion Lives</a>, built as a real strategy with every bias we could name removed, on S&amp;P 500 stock pairs and on country ETFs.</p>
+  </header>
+
+  <div class="verdict">
+    <div class="big">The book nets a Sharpe ratio of 0.2–0.3, and the data cannot tell that apart from either zero or 0.5.</div>
+    <ul>
+      <li><b>Every interval contains both 0 and 0.5.</b> Stocks 0.20 (−0.33 to 0.76), country ETFs 0.26 (−0.05 to 0.58). So this is neither a confirmed edge nor a clean negative; it is an underpowered measurement.</li>
+      <li><b>Confirming a 0.5 Sharpe takes 16 years of data</b>, and a 0.3 takes 44. That is the binding constraint on daily-frequency research, not the backtest.</li>
+      <li><b>Costs take most of a small gross edge.</b> A trade earns 14–17 bp gross and pays 9–10 bp to the bid-ask spread.</li>
+      <li><b>A bigger book cannot fix it.</b> Pair-level returns are 2–7% correlated, which caps the book at about 0.33 even with unlimited pairs.</li>
+      <li><b>Only one lever is big enough: execution.</b> Paying half the spread rather than crossing it roughly doubles the net edge per trade and projects a 200-pair book to about 0.53.</li>
+      <li><b>The best number found, 0.53, is not significant once the search is counted.</b> With no edge at all, the best of the 36 cells examined would typically read 0.38 and exceeds 0.53 a quarter of the time.</li>
+      <li><b>The 2013–2017 validation data stays unopened.</b> The pre-registered bar for spending it (net Sharpe of at least 0.5 with t ≥ 2) was not met.</li>
+    </ul>
+  </div>
+
+  <section>
+    <h2>What was built</h2>
+    <p>Every January and July, take the 60 most closely co-moving pairs (smallest distance between their normalised total-return indices over the previous two years). For stocks, pairs come from the same GICS industry group; for country ETFs, any two of the 22 funds. Fit the hedge ratio on those two years and freeze it. Run the moving-centre MCMC on each pair’s formation spread and split the 60 at the median permanent share w: the low-w half is the strategy, the high-w half is the control.</p>
+    <p>For the next six months, trade each pair on its 60-session z-score. Enter at 1.5 standard deviations unless the last five sessions contain a single jump that made the move. Exit when the spread crosses its centre, after 20 sessions, or at 4 standard deviations. Orders fill at the next close, and every pair gets an equal share of capital, whether or not it trades.</p>
+    <p class="note">Formation w: median <span id="w-stock"></span> (stocks) and <span id="w-etf"></span> (ETFs). Full specification in the decisions log, written before the first run.</p>
+  </section>
+
+  <section>
+    <h2>Biases, and how each was handled</h2>
+    <div class="tbl"><table class="bias">
+      <thead><tr><th>Bias</th><th>How it was handled</th></tr></thead>
+      <tbody>
+        <tr><td>Look-ahead</td><td>Pairs, hedge ratios and w come only from the two years before trading. The z-score uses data up to the close; every order fills at the next close.</td></tr>
+        <tr><td>Survivorship</td><td>Stocks come from point-in-time S&amp;P 500 membership in CRSP, including companies that later left or failed. Delisting returns are applied (−30% when missing for a performance delisting). All 22 country ETFs still trade, and the list was fixed by what existed in 2003.</td></tr>
+        <tr><td>Industry look-ahead</td><td>GICS industry groups as they stood on each formation date.</td></tr>
+        <tr><td>Trading costs</td><td>Stocks pay half of the actual CRSP closing bid-ask spread of each leg at every fill. Country ETFs pay a stated 5 bp or 15 bp per leg per round trip; their gross figures are shown so other costs can be applied.</td></tr>
+        <tr><td>Data snooping</td><td>The rules were written into the decisions log before anything ran. The 11 stock pairs used in the exploration are excluded. Four variants are reported but never swapped in for the main rule.</td></tr>
+        <tr><td>Using the holdout</td><td>Stock data after 2012 was never loaded. Spending the 2013–17 validation years required a result the test did not deliver.</td></tr>
+        <tr><td>What remains</td><td>The w idea came from tonight’s exploration, which saw some of these years for a few pairs. Stocks cover only ten years. ETF costs are stated, not measured.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>The results</h2>
+    <figure>
+      <div class="fig-title">Sharpe ratio by book, main rule</div>
+      <div class="legend"><span><i class="sw s1"></i>Before costs</span><span><i class="sw s2"></i>After costs</span></div>
+      <div class="chart" id="c-sharpe" role="img" aria-label="Column chart of gross and net Sharpe ratio for low-w and high-w books in stocks and country ETFs; every bar is far below the 1.0 line."></div>
+      <figcaption>Stocks 2003–2012, country ETFs 2005–2026. The line marks the hoped-for 1.0. The low-w ETF book is the best at 0.26 net; gross, no book reaches 0.7 under the main rule.</figcaption>
+      <details><summary>Show the numbers, all variants</summary><div class="tbl" id="t-summary"></div></details>
+    </figure>
+    <figure>
+      <div class="fig-title">Cumulative net return, % of committed capital</div>
+      <div class="legend"><span><i class="sw line s1"></i>Low w (the strategy)</span><span><i class="sw line s2"></i>High w (the control)</span></div>
+      <div class="chart" id="c-curves" role="img" aria-label="Two line charts of cumulative return. Country ETFs: low w rises to about 12 percent over 21 years while high w ends near minus 1. Stocks: both books end between 3 and 5 percent."></div>
+      <figcaption>Country ETFs: the low-w book ends about 12% up over 21 years, the high-w book about 1% down. Stocks: the two books are close. Returns are small because capital is committed to all 30 pairs while only some trade.</figcaption>
+      <details><summary>Show net return by year</summary><div class="tbl" id="t-years"></div></details>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Why it falls short</h2>
+    <p>Three things multiply. First, most stretches do not come back within the holding period: 56–59% of trades win before costs, and the average winner (131–183 bp) is smaller than the average loser (150–216 bp). The exploration found the same, with stretches in stock pairs not coming back on average. Second, each trade pays the spread twice on two legs. Third, the reversion that does exist has most likely been competed away by traders who are faster or pay less to trade; published pairs returns have shrunk decade by decade.</p>
+    <figure>
+      <div class="fig-title">What a trade earns and pays, main rule, in basis points of gross notional</div>
+      <div class="tbl" id="t-trades"></div>
+      <figcaption>Costs take about 60% of the gross edge for the low-w books and all of it for the high-w ETF book.</figcaption>
+    </figure>
+    <p>Diversifying across all 500 stocks does not lift the ceiling. An industry-relative five-day reversal book on point-in-time S&amp;P 500 members, with a one-day wait and real quoted spreads (exploratory, 2003–2012):</p>
+    <div class="tbl" id="t-rev"></div>
+    <p>It made 19% in 2008, when forced sellers paid for liquidity, and lost money in calm markets. That is Nagel’s liquidity-provision pattern again: the return to buying what others must sell is real, but a trader who crosses the bid-ask spread at the close pays most of it back.</p>
+    <details><summary>Show returns by VIX level</summary><div class="tbl" id="t-vix"></div></details>
+  </section>
+
+  <section>
+    <h2>How precisely do we know this?</h2>
+    <p>A Sharpe ratio is an estimate, and its standard error is roughly one divided by the square root of the years of data. Ten years of stock data buys a standard error of about 0.32; twenty-one years of ETF data buys 0.22. Both are larger than the effect being measured.</p>
+    <figure>
+      <div class="fig-title">Net Sharpe ratio with its 95% interval, resampling whole months</div>
+      <div class="chart" id="c-ci" role="img" aria-label="Dot plot with intervals. Every book's interval spans both the zero line and the 0.5 line, so neither value can be ruled out."></div>
+      <figcaption>Monthly block bootstrap, which respects the autocorrelation in daily returns. Every interval with a positive estimate covers both 0 and 0.5. The ETF interval is narrower than the textbook formula implies, because the book’s daily returns are mildly negatively autocorrelated.</figcaption>
+      <details><summary>Show the numbers</summary><div class="tbl" id="t-ci"></div></details>
+    </figure>
+    <p class="callout">With no edge at all, searching the 36 cells examined here produces a best cell of about 0.38 on average, and above 0.53 a quarter of the time. Any single number from a search like this has to be read against that baseline — which is also why a hand-picked pair showing a backtest Sharpe of 2 should raise suspicion rather than confidence.</p>
+    <figure>
+      <div class="fig-title">What a bigger book and better execution would give</div>
+      <div class="legend"><span><i class="sw line s1"></i>Crossing the spread (as measured)</span><span><i class="sw line s2"></i>Paying half the spread</span></div>
+      <div class="chart" id="c-div" role="img" aria-label="Two line charts of projected Sharpe against the number of pairs. Crossing the spread flattens out around 0.3; paying half the spread reaches about 0.53 at 200 pairs."></div>
+      <figcaption>The Sharpe of n equally weighted pairs is the per-pair Sharpe times √(n / (1 + (n−1)ρ)), where ρ is the measured correlation between pair returns. Crossing the spread flattens out near 0.3 however many pairs you add. Paying half the spread crosses 0.5 at about 200 pairs — an upper bound, since a posted order is not always filled and the fills are adversely selected.</figcaption>
+      <details><summary>Show the numbers</summary><div class="tbl" id="t-div"></div></details>
+    </figure>
+  </section>
+
+  <section>
+    <h2>A different idea: stocks against bonds</h2>
+    <p>Stocks and bonds move in opposite directions, so the natural thought is to trade the gap between them. The sign argument says otherwise. With a negative covariance, the variance of a long-short spread is <i>larger</i> than that of either leg, because the −2β·Cov term turns positive. A long-short position in two assets that move oppositely is a leveraged directional bet; the hedge is to hold <b>both long</b>, so that their moves cancel.</p>
+    <p>The data agrees on every count. No stock-bond spread reverts beyond its random-walk control (the largest effect is 1.6 standard errors, and a volatility-matched hedge ratio gives the same answer). The hedge ratio itself is unusable: fitted on rolling two-year windows, the SPY-against-TLT coefficient ranges from −1.95 to +1.21, and for IWM or EFA against TLT it sits at about zero, meaning the regression finds no relationship and the “spread” is just the stock leg. For comparison, two genuinely related assets — SPY and QQQ — hold a coefficient between 0.50 and 1.05.</p>
+    <figure>
+      <div class="fig-title">One-year correlation of daily returns, S&amp;P 500 against Treasuries</div>
+      <div class="legend"><span><i class="sw line s1"></i>SPY vs TLT, 20+ year</span><span><i class="sw line s2"></i>SPY vs IEF, 7–10 year</span></div>
+      <div class="chart" id="c-corr" role="img" aria-label="Line chart of rolling correlation from 2003 to 2026. It sits well below zero for most of the period and rises above zero in 2022."></div>
+      <figcaption>The relationship is not a constant. It averaged −0.53 through 2008–12 and turned positive in 2022, when inflation drove both markets down together. Over the whole period it is positive in 21% of windows.</figcaption>
+      <details><summary>Show correlation by period</summary><div class="tbl" id="t-corr"></div></details>
+    </figure>
+    <p>One real effect did appear: stock-minus-bond relative strength reverses sharply at one session (t = −7.2 for SPY against TLT) and at five, then vanishes by twenty. That is the same shape as every other reversion found in this research — real at a horizon too short to pay the spread.</p>
+    <details><summary>Show the horizon test</summary><div class="tbl" id="t-rev2"></div></details>
+    <p><b>Where the idea does pay.</b> Hold both legs instead of trading the gap, weighted by their own trailing volatility:</p>
+    <div class="tbl" id="t-both"></div>
+    <p>That is the highest Sharpe ratio in this whole body of work, and it comes from exactly the observation that stocks and bonds move oppositely — harvested as diversification rather than as a trade. It pays you for not needing to predict anything, only for the two markets not moving together.</p>
+    <p class="note">Three caveats. It is not market-neutral: it carries equity and duration risk, so its Sharpe is not comparable with a long-short book’s, and falling rates helped for most of 2003–2026. It broke precisely when the correlation did, losing 6.4% (with TLT) and 2.7% (with IEF) a year across 2022–23. Outside that, five of six sub-periods run between 0.73 and 1.50, and it beats stocks alone in four of six.</p>
+  </section>
+
+  <section>
+    <h2>How else this is useful</h2>
+    <div class="uses">
+      <article>
+        <h3>As a filter on an existing pairs strategy</h3>
+        <p>The high-w ETF book lost money in every variant while the low-w book earned. For the Kalman paper book, computing w at each refit and pausing pairs whose w climbs above that of their peers is a cheap way to avoid the pairs that are turning into random walks. LUV/JBLU is the case to watch.</p>
+      </article>
+      <article>
+        <h3>As a research result for the course</h3>
+        <p>A clean, pre-registered negative with survivorship-free data and real costs: daily-close pairs and reversal strategies in large US stocks have a gross Sharpe ceiling near 0.5–0.85 and net out near zero in 2003–2012. The permanent-share posterior is a modest, testable selection signal in ETF pairs and none in stock pairs.</p>
+      </article>
+      <article>
+        <h3>As a pointer to where the money is</h3>
+        <p>The return to mean reversion is a payment for providing liquidity. To earn it, a strategy has to be the one posting the limit order, not the one crossing the spread: passive execution, intraday data, and capacity limits. That is a market-making problem, closer to the Kalshi work than to a daily-close backtest.</p>
+      </article>
+    </div>
+    <p class="callout">The rule written in advance says this does not earn a validation run. Running it anyway would spend the 2013–2017 data on a strategy that already failed its own bar.</p>
+  </section>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = __DATA__;
+const NS = "http://www.w3.org/2000/svg", minus = "−";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, cls, anchor) { const t = el("text", { x, y, class: cls, "text-anchor": anchor || "start" }, parent); t.textContent = s; return t; }
+const f = (v, d = 2) => (v < 0 ? minus : "") + Math.abs(v).toFixed(d);
+const fs = (v, d = 2) => (v > 0 ? "+" : v < 0 ? minus : "") + Math.abs(v).toFixed(d);
+const lin = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const tip = document.getElementById("tip");
+function showTip(title, rows, x, y) {
+  tip.replaceChildren();
+  if (title) { const h = document.createElement("div"); h.className = "tip-title"; h.textContent = title; tip.appendChild(h); }
+  for (const r of rows) {
+    const row = document.createElement("div"); row.className = "tip-row";
+    const k = document.createElement("span"); k.className = "tip-key " + (r.cls || ""); row.appendChild(k);
+    const v = document.createElement("strong"); v.textContent = r.value; row.appendChild(v);
+    const l = document.createElement("span"); l.className = "tip-label"; l.textContent = r.label; row.appendChild(l);
+    tip.appendChild(row);
+  }
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + 14, top = y + 14;
+  if (left + w > innerWidth - 8) left = x - w - 14;
+  if (top + h > innerHeight - 8) top = y - h - 14;
+  tip.style.left = Math.max(8, left) + "px"; tip.style.top = Math.max(8, top) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function hover(node, get, label) {
+  node.setAttribute("tabindex", "0"); if (label) node.setAttribute("aria-label", label);
+  node.addEventListener("pointermove", e => { const g = get(); showTip(g.title, g.rows, e.clientX, e.clientY); });
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("focus", () => { const b = node.getBoundingClientRect(); const g = get(); showTip(g.title, g.rows, b.right, b.top); });
+  node.addEventListener("blur", hideTip);
+}
+function svgFor(host, H) { host.replaceChildren(); const W = Math.max(280, host.clientWidth); return [el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": host.getAttribute("aria-label") || "" }, host), W]; }
+function table(id, head, rows) {
+  const host = document.getElementById(id), t = document.createElement("table"), th = document.createElement("thead"), tr = document.createElement("tr");
+  head.forEach(h => { const c = document.createElement("th"); c.textContent = h; tr.appendChild(c); }); th.appendChild(tr); t.appendChild(th);
+  const tb = document.createElement("tbody");
+  rows.forEach(r => { const row = document.createElement("tr"); r.forEach(v => { const c = document.createElement("td"); c.textContent = v; row.appendChild(c); }); tb.appendChild(row); });
+  t.appendChild(tb); host.replaceChildren(t);
+}
+const U = { crsp: "Stocks", etf: "Country ETFs" }, BOOK = { "LOW-W": "low w", "HIGH-W": "high w", ALL: "all 60" };
+const row = (u, v, b) => D.summary[u].find(r => r.variant === v && r.book === b);
+
+function chartSharpe() {
+  const host = document.getElementById("c-sharpe"), H = 290;
+  const [s, W] = svgFor(host, H);
+  const m = { l: 40, r: 10, t: 18, b: 48 }, y = lin(-0.2, 1.1, H - m.b, m.t), y0 = y(0);
+  [0, 0.25, 0.5, 0.75].forEach(t => { el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? "axis" : "grid" }, s); txt(s, m.l - 8, y(t) + 4, t.toFixed(2), "tick", "end"); });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(1), y2: y(1), class: "target" }, s);
+  txt(s, W - m.r, y(1) - 6, "hoped-for 1.0", "tlabel", "end");
+  const groups = [["crsp", "LOW-W"], ["crsp", "HIGH-W"], ["etf", "LOW-W"], ["etf", "HIGH-W"]];
+  const band = (W - m.l - m.r) / groups.length, bw = Math.min(24, (band * 0.6 - 2) / 2);
+  groups.forEach(([u, b], gi) => {
+    const r = row(u, "primary", b), cx = m.l + band * (gi + 0.5);
+    txt(s, cx, H - m.b + 18, U[u] === "Stocks" ? "Stocks" : "ETFs", "glabel", "middle");
+    txt(s, cx, H - m.b + 34, BOOK[b], "gsub", "middle");
+    [["gross_sharpe", "s1", "before costs"], ["net_sharpe", "s2", "after costs"]].forEach(([k, cls, name], si) => {
+      const v = r[k], x = cx - (2 * bw + 2) / 2 + si * (bw + 2), yv = y(v), rr = Math.min(4, Math.abs(yv - y0), bw / 2), up = v >= 0;
+      const d = up ? `M${x},${y0}V${yv + rr}Q${x},${yv} ${x + rr},${yv}H${x + bw - rr}Q${x + bw},${yv} ${x + bw},${yv + rr}V${y0}Z`
+                   : `M${x},${y0}V${yv - rr}Q${x},${yv} ${x + rr},${yv}H${x + bw - rr}Q${x + bw},${yv} ${x + bw},${yv - rr}V${y0}Z`;
+      const g = el("g", { class: "mark" }, s);
+      el("rect", { x: x - 4, y: m.t, width: bw + 8, height: H - m.t - m.b, class: "hit" }, g);
+      el("path", { d, class: "bar " + cls }, g);
+      txt(s, x + bw / 2, up ? yv - 6 : yv + 15, f(v), "val", "middle");
+      hover(g, () => ({ title: `${U[u]}, ${BOOK[b]}`, rows: [{ cls, value: f(v), label: "Sharpe " + name }, { value: String(r.trades), label: "trades" }, { value: f(r.t), label: "t, after costs" }] }), `${U[u]} ${BOOK[b]} Sharpe ${name} ${f(v)}`);
+    });
+  });
+}
+
+function chartCurves() {
+  const host = document.getElementById("c-curves"), panel = 200, gap = 34, H = 2 * panel + gap + 26;
+  const [s, W] = svgFor(host, H);
+  const m = { l: 40, r: 70 };
+  [["etf", 0], ["crsp", panel + gap]].forEach(([u, top]) => {
+    const c = D.curves[u], n = c.dates.length, lo = Math.min(0, ...c.low, ...c.high), hi = Math.max(...c.low, ...c.high);
+    const pad = (hi - lo) * 0.08, y = lin(lo - pad, hi + pad, top + panel - 20, top + 22);
+    const x = i => m.l + i * (W - m.l - m.r) / (n - 1);
+    txt(s, m.l, top + 12, U[u] + (u === "etf" ? ", 2005–2026" : ", 2003–2012"), "panel-title");
+    const step = (hi - lo) > 8 ? 5 : 2;
+    for (let t = Math.ceil((lo - pad) / step) * step; t <= hi + pad; t += step) { el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? "axis" : "grid" }, s); txt(s, m.l - 8, y(t) + 4, (t > 0 ? "+" : t < 0 ? minus : "") + Math.abs(t) + "%", "tick", "end"); }
+    const years = [...new Set(c.dates.map(d => d.slice(0, 4)))].filter((yr, i, a) => i % (a.length > 12 ? 4 : 2) === 0);
+    years.forEach(yr => { const i = c.dates.findIndex(d => d.startsWith(yr)); txt(s, x(i), top + panel - 4, yr, "tick", "middle"); });
+    [["low", "s1", "low w"], ["high", "s2", "high w"]].forEach(([k, cls, name]) => {
+      el("path", { d: c[k].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), class: "line " + cls }, s);
+      const lv = c[k][n - 1];
+      el("circle", { cx: x(n - 1), cy: y(lv), r: 4, class: "dot " + cls }, s);
+      txt(s, x(n - 1) + 8, y(lv) + 4, fs(lv, 1) + "%", "end-label");
+    });
+    const cross = el("line", { x1: 0, x2: 0, y1: top + 22, y2: top + panel - 20, class: "cross", visibility: "hidden" }, s);
+    const over = el("rect", { x: m.l, y: top + 22, width: W - m.l - m.r, height: panel - 42, class: "hit" }, s);
+    let idx = n - 1;
+    const show = (i, px, py) => { idx = i; cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      showTip(`${U[u]}, week of ${c.dates[i]}`, [{ cls: "s1", value: fs(c.low[i], 1) + "%", label: "low w" }, { cls: "s2", value: fs(c.high[i], 1) + "%", label: "high w" }], px, py); };
+    over.addEventListener("pointermove", e => { const b = s.getBoundingClientRect(), px = (e.clientX - b.left) * W / b.width; show(Math.max(0, Math.min(n - 1, Math.round((px - m.l) / (W - m.l - m.r) * (n - 1)))), e.clientX, e.clientY); });
+    over.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    over.setAttribute("tabindex", "0"); over.setAttribute("aria-label", `${U[u]} cumulative return; arrow keys move by a year`);
+    const fshow = () => { const b = over.getBoundingClientRect(); show(idx, b.left + idx / (n - 1) * b.width, b.top); };
+    over.addEventListener("focus", fshow);
+    over.addEventListener("blur", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    over.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { idx = Math.max(0, Math.min(n - 1, idx + (e.key === "ArrowRight" ? 52 : -52))); fshow(); e.preventDefault(); } });
+  });
+}
+
+function tables() {
+  document.getElementById("w-stock").textContent = `${D.wstats.crsp.w["LOW-W"]} (low half) vs ${D.wstats.crsp.w["HIGH-W"]} (high half)`;
+  document.getElementById("w-etf").textContent = `${D.wstats.etf.w["LOW-W"]} vs ${D.wstats.etf.w["HIGH-W"]}`;
+  const rows = [];
+  ["crsp", "etf"].forEach(u => D.summary[u].forEach(r => rows.push([U[u], r.variant, BOOK[r.book], f(r.net_sharpe), f(r.t), f(r.gross_sharpe), fs(r.net_pct_per_year) + "%", String(r.trades),
+    r.low_minus_high_sharpe != null && !isNaN(r.low_minus_high_sharpe) ? `${fs(r.low_minus_high_sharpe)} (SE ${r.se.toFixed(2)})` : ""])));
+  table("t-summary", ["Universe", "Variant", "Book", "Net Sharpe", "t", "Gross Sharpe", "Net per year", "Trades", "Low minus high"], rows);
+  table("t-trades", ["Universe", "Book", "Trades", "Gross (bp)", "Cost (bp)", "Net (bp)", "Win rate", "Days held"],
+    ["crsp", "etf"].flatMap(u => ["LOW-W", "HIGH-W"].map(b => { const r = row(u, "primary", b); return [U[u], BOOK[b], String(r.trades), r.gross_bp_per_trade.toFixed(1), r.cost_bp_per_trade.toFixed(1), fs(r.net_bp_per_trade, 1), Math.round(100 * r.win_rate) + "%", r.days_held.toFixed(1)]; })));
+  const yr = [];
+  ["crsp", "etf"].forEach(u => D.years[u].forEach(r => yr.push([U[u], String(r.date), fs(r["LOW-W"]) + "%", fs(r["HIGH-W"]) + "%"])));
+  table("t-years", ["Universe", "Year", "Low w", "High w"], yr);
+  const rv = D.reversal;
+  table("t-rev", ["Version", "Gross Sharpe", "Net Sharpe", "Gross per year", "Net per year", "2008", "Net Sharpe, VIX < 20"],
+    [["plain", rv.plain], ["volatility-scaled", rv["vol-scaled"]]].map(([n, r]) => [n, f(r.gross_sharpe), f(r.net_sharpe), fs(r.gross_pct_per_year, 1) + "%", fs(r.net_pct_per_year, 1) + "%", fs(r.by_year["2008"], 1) + "%", f(r.by_vix["VIX < 20"].net_sharpe)]));
+  const vx = [];
+  [["crsp", "Stocks, low w"], ["etf", "ETFs, low w"]].forEach(([u, n]) => D.diag[u + "_by_vix"].forEach(r => vx.push([n, r["^VIX"], String(r.days), fs(r.net_pct_per_year) + "%", f(r.sharpe)])));
+  table("t-vix", ["Book", "VIX at the previous close", "Days", "Net per year", "Net Sharpe"], vx);
+}
+const CELL = (u, v, b) => D.stats.cells.find(r => r.universe === u && r.variant === v && r.book === b);
+const CI_ROWS = [["crsp", "primary", "LOW-W", "Stocks, low w"], ["crsp", "primary", "HIGH-W", "Stocks, high w"],
+                 ["etf", "primary", "LOW-W", "ETFs, low w"], ["etf", "primary", "HIGH-W", "ETFs, high w"],
+                 ["crsp", "no news filter", "ALL", "Best pre-registered cell"]];
+
+function chartCI() {
+  const host = document.getElementById("c-ci"), rowH = 44, top = 10;
+  const H = top + CI_ROWS.length * rowH + 34;
+  const [s, W] = svgFor(host, H);
+  const m = { l: Math.min(170, Math.max(104, W * 0.3)), r: 16 };
+  const x = lin(-0.6, 1.2, m.l, W - m.r);
+  [-0.5, 0, 0.5, 1.0].forEach(t => {
+    el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 30, class: t === 0 ? "axis" : (t === 0.5 ? "target" : "grid") }, s);
+    txt(s, x(t), H - 12, (t > 0 ? "+" : t < 0 ? minus : "") + Math.abs(t).toFixed(1), "tick", "middle");
+  });
+  txt(s, x(0.5), top - 1, "0.5", "tlabel", "middle");
+  CI_ROWS.forEach(([u, v, b, name], i) => {
+    const r = CELL(u, v, b), cy = top + i * rowH + rowH / 2 + 4;
+    txt(s, m.l - 12, cy + 4, name, "glabel", "end");
+    const g = el("g", { class: "mark" }, s);
+    el("rect", { x: m.l, y: cy - 16, width: W - m.l - m.r, height: 32, class: "hit" }, g);
+    el("line", { x1: x(r.ci_lo), x2: x(r.ci_hi), y1: cy, y2: cy, class: "ci" }, g);
+    [r.ci_lo, r.ci_hi].forEach(v2 => el("line", { x1: x(v2), x2: x(v2), y1: cy - 5, y2: cy + 5, class: "ci" }, g));
+    el("circle", { cx: x(r.sharpe), cy, r: 5.5, class: "dot s1" }, g);
+    txt(s, x(r.ci_hi) + 8, cy + 4, f(r.sharpe), "val");
+    hover(g, () => ({ title: name, rows: [{ cls: "s1", value: f(r.sharpe), label: "net Sharpe" },
+      { value: `${f(r.ci_lo)} to ${f(r.ci_hi)}`, label: "95% interval" }, { value: f(r.se_block), label: "standard error" },
+      { value: r.years.toFixed(1), label: "years of data" }] }), `${name}: ${f(r.sharpe)}, interval ${f(r.ci_lo)} to ${f(r.ci_hi)}`);
+  });
+  table("t-ci", ["Book", "Net Sharpe", "Standard error", "95% interval", "Years", "Contains 0?", "Contains 0.5?"],
+    CI_ROWS.map(([u, v, b, name]) => { const r = CELL(u, v, b);
+      return [name, f(r.sharpe), f(r.se_block), `${f(r.ci_lo)} to ${f(r.ci_hi)}`, r.years.toFixed(1), r.zero_in_ci ? "yes" : "no", r.half_in_ci ? "yes" : "no"]; })
+    .concat([["Years of data for t = 2", "true 1.0: 4", "true 0.5: 16", "true 0.3: 44", "true 0.26: 59", "", ""]]));
+}
+
+function chartDiv() {
+  const host = document.getElementById("c-div"), panel = 176, gap = 30, H = 2 * panel + gap + 8;
+  const [s, W] = svgFor(host, H);
+  const m = { l: 42, r: 66 };
+  ["crsp", "etf"].forEach((u, pi) => {
+    const p = D.proj[u], top = pi * (panel + gap), n = p.n.length;
+    const y = lin(0, 0.7, top + panel - 24, top + 24), x = i => m.l + i * (W - m.l - m.r) / (n - 1);
+    txt(s, m.l, top + 12, U[u] + ` · pair correlation ${(100 * p.rho).toFixed(1)}%`, "panel-title");
+    [0, 0.25, 0.5].forEach(t => { el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? "axis" : (t === 0.5 ? "target" : "grid") }, s); txt(s, m.l - 8, y(t) + 4, t.toFixed(2), "tick", "end"); });
+    p.n.forEach((v, i) => txt(s, x(i), top + panel - 6, String(v), "tick", "middle"));
+    [["crossing", "s1", "crossing the spread"], ["passive", "s2", "half the spread"]].forEach(([k, cls, name]) => {
+      el("path", { d: p[k].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), class: "line " + cls }, s);
+      p[k].forEach((v, i) => el("circle", { cx: x(i), cy: y(v), r: 3.5, class: "dot " + cls }, s));
+      txt(s, x(n - 1) + 8, y(p[k][n - 1]) + 4, f(p[k][n - 1]), "end-label");
+    });
+    const over = el("rect", { x: m.l, y: top + 18, width: W - m.l - m.r, height: panel - 42, class: "hit" }, s);
+    const show = (i, px, py) => showTip(`${U[u]}, ${p.n[i]} pairs`, [{ cls: "s1", value: f(p.crossing[i]), label: "crossing the spread" },
+      { cls: "s2", value: f(p.passive[i]), label: "paying half the spread" }], px, py);
+    over.addEventListener("pointermove", e => { const b = s.getBoundingClientRect(), px = (e.clientX - b.left) * W / b.width;
+      let best = 0; p.n.forEach((_, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; }); show(best, e.clientX, e.clientY); });
+    over.addEventListener("pointerleave", hideTip);
+    over.setAttribute("tabindex", "0"); over.setAttribute("aria-label", `${U[u]} projected Sharpe by book size`);
+    over.addEventListener("focus", () => { const b = over.getBoundingClientRect(); show(n - 1, b.right, b.top); });
+    over.addEventListener("blur", hideTip);
+  });
+  txt(s, (m.l + W - m.r) / 2, 2 * panel + gap + 6, "pairs in the book", "tick", "middle");
+  table("t-div", ["Universe", "Pair correlation", "30 pairs", "200 pairs", "Unlimited", "200 pairs, half the spread", "Unlimited, half the spread"],
+    ["crsp", "etf"].map(u => { const p = D.proj[u];
+      return [U[u], (100 * p.rho).toFixed(1) + "%", f(p.crossing[1]), f(p.crossing[4]), f(p.ceiling), f(p.passive[4]), f(p.ceiling_passive)]; }));
+}
+
+function chartCorr() {
+  const host = document.getElementById("c-corr"), H = 232;
+  const [s, W] = svgFor(host, H);
+  const c = D.sb.corr_series, n = c.dates.length, m = { l: 40, r: 58, t: 14, b: 28 };
+  const y = lin(-0.85, 0.5, H - m.b, m.t), x = i => m.l + i * (W - m.l - m.r) / (n - 1);
+  [-0.75, -0.5, -0.25, 0, 0.25].forEach(t => { el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? "axis" : "grid" }, s); txt(s, m.l - 8, y(t) + 4, (t < 0 ? minus : "") + Math.abs(t).toFixed(2), "tick", "end"); });
+  [...new Set(c.dates.map(d => d.slice(0, 4)))].filter((_, i) => i % 4 === 0).forEach(yr => { const i = c.dates.findIndex(d => d.startsWith(yr)); txt(s, x(i), H - 8, yr, "tick", "middle"); });
+  [["TLT", "s1"], ["IEF", "s2"]].forEach(([k, cls]) => {
+    el("path", { d: c[k].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), class: "line " + cls }, s);
+    txt(s, x(n - 1) + 8, y(c[k][n - 1]) + 4, k, "end-label");
+  });
+  const cross = el("line", { x1: 0, x2: 0, y1: m.t, y2: H - m.b, class: "cross", visibility: "hidden" }, s);
+  const over = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: "hit" }, s);
+  let idx = n - 1;
+  const show = (i, px, py) => { idx = i; cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    showTip(`week of ${c.dates[i]}`, [{ cls: "s1", value: f(c.TLT[i]), label: "SPY vs TLT" }, { cls: "s2", value: f(c.IEF[i]), label: "SPY vs IEF" }], px, py); };
+  over.addEventListener("pointermove", e => { const b = s.getBoundingClientRect(), px = (e.clientX - b.left) * W / b.width;
+    show(Math.max(0, Math.min(n - 1, Math.round((px - m.l) / (W - m.l - m.r) * (n - 1)))), e.clientX, e.clientY); });
+  over.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  over.setAttribute("tabindex", "0"); over.setAttribute("aria-label", "Rolling stock-bond correlation; arrow keys move by a year");
+  const fshow = () => { const b = over.getBoundingClientRect(); show(idx, b.left + idx / (n - 1) * b.width, b.top); };
+  over.addEventListener("focus", fshow);
+  over.addEventListener("blur", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  over.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { idx = Math.max(0, Math.min(n - 1, idx + (e.key === "ArrowRight" ? 52 : -52))); fshow(); e.preventDefault(); } });
+  const P = ["2003-07", "2008-12", "2013-19", "2020-21", "2022-23", "2024-26"];
+  table("t-corr", ["Pair", ...P, "Range", "Share positive"],
+    D.sb.A.map(r => [r.pair, ...P.map(p => f(r[p])), `${f(r.min)} to ${f(r.max)}`, Math.round(100 * r.share_positive) + "%"]));
+  const K = [1, 5, 20, 60];
+  table("t-rev2", ["Horizon", ...[...new Set(D.sb.D.map(r => r.pair))]],
+    K.map(k => [k === 1 ? "1 session" : k + " sessions", ...[...new Set(D.sb.D.map(r => r.pair))].map(p => { const r = D.sb.D.find(z => z.pair === p && z.k === k); return `${f(r.slope)} (t ${f(r.t, 1)})`; })]));
+  table("t-both", ["Portfolio", "Sharpe", "Return per year", "Volatility"],
+    D.sb.E.flatMap(r => [[r.pair.replace("+", " + ") + ", long both", f(r.long_both_sharpe), r.long_both_pct.toFixed(1) + "%", r.long_both_vol.toFixed(1) + "%"],
+                         [r.pair.replace("+", " / ") + ", traded as a spread", f(r.spread_sharpe), r.spread_pct.toFixed(1) + "%", r.spread_vol.toFixed(1) + "%"]])
+      .concat([["SPY alone", f(D.sb.E[0].stock_only_sharpe), "", D.sb.E[0].stock_only_vol.toFixed(1) + "%"]]));
+}
+
+function render() { chartSharpe(); chartCurves(); chartCI(); chartDiv(); chartCorr(); }
+tables(); render();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+</script>
