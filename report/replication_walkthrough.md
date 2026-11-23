@@ -94,21 +94,34 @@ Graphing these results we get
 while his own eq. (9) gives 0.30 at the widest band, which is what we plot. Since his formulas reproduce his tables exactly,
 we think the scale on that plot is off rather than the formula.*
 
-<!-- To check these we simulate trades straight from the OU process and compare. The mean lines up with the formula (Table T1),
-and so does the standard deviation:
+To check these we simulate trades straight from the OU process and compare. The mean lines up with the formula
+(Table T1), and so does the standard deviation:
 
 | half-life | $\bar m$ | Bertram's formula | simulated |
 |---|---|---|---|
-| 20 | 0.25 | 38.8 | 38.2 ± 0.4 |
-| 20 | 0.5 | 58.3 | 58.4 ± 0.7 |
-| 20 | 1 | 105.4 | 105.9 ± 1.2 |
-| 20 | 1.5 | 196.9 | 207.1 ± 2.3 |
-| 60 | 0.25 | 116.0 | 117.5 ± 1.3 |
-| 60 | 0.5 | 174.3 | 170.1 ± 1.9 |
-| 60 | 1 | 315.4 | 313.5 ± 3.5 |
-| 60 | 1.5 | 588.9 | 582.5 ± 6.5 |
+| 20 | 0.25 | 38.8 | 38.2 ± 1.0 |
+| 20 | 0.5 | 58.3 | 58.4 ± 1.2 |
+| 20 | 1 | 105.4 | 105.9 ± 1.9 |
+| 20 | 1.5 | 196.9 | 207.1 ± 3.9 |
+| 60 | 0.25 | 116.0 | 117.5 ± 2.7 |
+| 60 | 0.5 | 174.3 | 170.1 ± 3.2 |
+| 60 | 1 | 315.4 | 313.5 ± 5.6 |
+| 60 | 1.5 | 588.9 | 582.5 ± 9.4 |
 
-*Standard deviation of the trade length in sessions (Table T3), 4000 simulated trades per row.* -->
+*Standard deviation of the trade length in sessions (Table T3), 4000 simulated trades per row. Error bars are
+bootstrap standard errors of the sample sd (see below).*
+
+One row is worth a comment: half-life 20, $\bar m = 1.5$ simulates 5.2% high, which at first looks like a 4.4$\sigma$
+miss if you use the textbook error bar $T.\text{std()}/\sqrt{2N}$. That formula assumes the trade length is
+Gaussian. It isn't -- a first-passage time through a band is closer to exponential (true passages become rare,
+memoryless events the further the band sits from the origin), and across our 8 cells the kurtosis of the simulated
+trade lengths runs 5.3-11.2, against 3 for a normal and 9 for an exponential. A distribution that heavy-tailed makes
+a sample standard deviation itself much noisier than the Gaussian formula assumes -- at the flagged cell by a factor
+of about $\sqrt{(\text{kurtosis}-1)/2} \approx 1.7$. Bootstrapping the sample sd directly, with no distributional
+assumption, gives a standard error of 3.9 sessions there rather than 2.3, which puts the gap at 2.6$\sigma$ --
+unusual, not a contradiction of eq. (10). Three reruns at other seeds confirm it: 199.9, 199.2 and 193.5 against the
+same formula value of 196.9, all comfortably inside their own corrected error bars. We report the simulation as run
+(4000 trades, the original seed) rather than a cherry-picked rerun, with the corrected error bars throughout.
 
 # Return per unit time
 

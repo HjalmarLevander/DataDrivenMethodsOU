@@ -240,6 +240,34 @@ def m_star(s, c):
     return np.sqrt(2) * s * np.interp(np.log(chat), np.log(_CHAT), _USTAR)
 
 
+def bertram_signal(x, s, c, kappa=None, mu=0.0):
+    """Bertram's rule applied to one observation: the band, where we sit, and what he would do.
+
+    The single place the rule is stated. Backtests, the CLI and the posterior sweep call this
+    rather than re-deriving the comparison, so there is one definition of "outside the band".
+
+        x      the spread now, in spread units
+        mu     the current centre; the rule acts on the deviation x - mu, not on x
+        s      stationary sd of the spread
+        c      round-trip cost, same units as x
+        kappa  reversion speed. Optional, because m* does not depend on it -- kappa only
+               rescales time -- so it is needed solely for the duration and rate figures.
+
+    Enter long at -m*, reverse to short at +m*: a full cycle covers 2 m* and earns 2 m* - c.
+    Inside the band the move you can expect does not cover the round trip, so do nothing.
+    """
+    s = float(s)
+    m = float(m_star(s, c))
+    d = float(x) - float(mu)
+    out = dict(m_star=m, deviation=d, z=d / s, excess=abs(d) - m, cycle_profit=2 * m - c,
+               action="LONG" if d <= -m else "SHORT" if d >= m else "FLAT")
+    if kappa:
+        out.update(half_life=float(np.log(2) / kappa),
+                   expected_cycle_time=float(expected_cycle_time(m, kappa, s)),
+                   rate=float(rate(m, kappa, s, c)))
+    return out
+
+
 # ====================================================================================================
 # Extension: estimating the parameters from data (MLE and the MCMC posterior)
 # ====================================================================================================

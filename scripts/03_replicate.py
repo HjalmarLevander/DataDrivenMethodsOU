@@ -70,12 +70,25 @@ def check_optimal_band():
     return pd.DataFrame(rows)
 
 
+def bootstrap_se_of_sd(T, reps=2000, seed=0):
+    """Standard error of a sample sd, with no normality assumption.
+
+    T.std() / sqrt(2N) assumes T is Gaussian. Trade lengths are first-passage times --
+    heavy-tailed (kurtosis 6-9, not 3) -- so that formula understates the true error bar by
+    roughly sqrt((kurtosis - 1) / 2), about 1.5-1.6x at the widest bands here. The bootstrap
+    makes no such assumption: resample T with replacement and read off the spread of the
+    resulting sd directly."""
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(T), size=(reps, len(T)))
+    return T[idx].std(axis=1).std()
+
+
 def check_trade_length_variance(sims):
     """Bertram's V[T] (eq. 10, with his Psi = psi - psi(1)) against the spread of the same simulated trades."""
     rows = []
     for (kappa, m), T in sims.items():
         rows.append(dict(half_life=np.log(2) / kappa, m_over_s=m, sd_formula=np.sqrt(M.bertram_variance(-m, m)) / kappa,
-                         sd_simulated=T.std(), se=T.std() / np.sqrt(2 * N)))
+                         sd_simulated=T.std(), se=bootstrap_se_of_sd(T, seed=SEED)))
     return pd.DataFrame(rows)
 
 
