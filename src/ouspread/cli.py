@@ -90,6 +90,24 @@ def _cmd_models(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_signal(args: argparse.Namespace) -> int:
+    """Point Bertram's rule at one spread level and print what he would say."""
+    from .core.bertram import bertram_signal
+    r = bertram_signal(args.x, args.s, args.cost, kappa=args.kappa, mu=args.mu)
+    verb = {"LONG": "BUY the spread", "SHORT": "SELL the spread", "FLAT": "DO NOTHING"}[r["action"]]
+    print(f"  spread now          {args.x:+.6g}   (centre {args.mu:+.6g}, so {r['deviation']:+.6g} away"
+          f" = {r['z']:+.2f} stationary sd)")
+    print(f"  optimal band  m*    +-{r['m_star']:.6g}   from s = {args.s:g} and cost = {args.cost:g}")
+    print(f"  a full cycle earns  {r['cycle_profit']:+.6g}   (2 m* - cost)")
+    if args.kappa:
+        print(f"  at half-life {r['half_life']:.1f} it takes {r['expected_cycle_time']:.1f} periods,"
+              f" so {r['rate']:+.6g} per period")
+    edge = r["excess"]
+    where = f"{edge:+.6g} past the band" if edge >= 0 else f"{-edge:.6g} short of it"
+    print(f"\n  BERTRAM SAYS: {verb}   ({where})")
+    return 0
+
+
 def _cmd_check(args: argparse.Namespace) -> int:
     from .validate import run_all
     y = np.loadtxt(args.path, delimiter=",", skiprows=1, usecols=args.column)
@@ -231,6 +249,15 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--scales", nargs="+", type=float, default=[5.0, 2.0])
     k.add_argument("--seed", type=int, default=20261015)
     k.set_defaults(func=_cmd_calibrate)
+
+    g = sub.add_parser("signal", help="what Bertram's rule says about one spread level right now")
+    g.add_argument("--x", type=float, required=True, help="the spread now")
+    g.add_argument("--s", type=float, required=True, help="stationary sd of the spread")
+    g.add_argument("--cost", type=float, required=True, help="round-trip cost, same units as x")
+    g.add_argument("--mu", type=float, default=0.0, help="current centre (default 0)")
+    g.add_argument("--kappa", type=float, default=None,
+                   help="reversion speed; optional, m* does not depend on it")
+    g.set_defaults(func=_cmd_signal)
 
     args = p.parse_args(argv)
     return args.func(args)

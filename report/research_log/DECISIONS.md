@@ -1228,3 +1228,353 @@ Annualised Sharpe / Sortino of per-window net P&L (21-session windows; Sharpe SE
 cells, lower in 7, one tie; differences 0.0-0.2, far inside one SE. Per-window volatility of the OU rule equals the matched z-rule's (0.70-1.16 vs 0.70-1.16)
 and exceeds z = 2's: no sign of lower risk from smarter entries. Pattern not pre-registered (hypothesis only): with weights refit every 21 sessions the MCMC
 version has a higher Sharpe than the MLE version in all 4 groups (energy -0.90 vs -1.23, grains -0.07 vs -0.21, large caps -0.27 vs -0.48, oil +0.40 vs +0.07).
+
+## 2026-11-07 — Moving-centre MCMC in `src/project/online.py`: verified (Claude, overnight, requested by Hjalmar)
+`PathMCMC`: x_t = mu_t + y_t, y OU (h, s), mu a random walk with daily variance q; Metropolis on (h, s, q) with the path integrated out
+exactly by a Cholesky pass over its tridiagonal precision (`_forward`, O(T)); today's centre and whole paths drawn given theta. Same model
+as `ouspread/models/moving_centre.py` (q = r^2 s^2 / 252). What it took to make it correct:
+* Day-by-day Gibbs updates of mu_t never converged (R-hat 1.1-1.5 at 40k sweeps): q and the path are too tightly coupled. Collapsing the path fixed that.
+* The posterior has a sheet at "the OU part vanishes" (sigma_d -> 0, q -> total daily variance, h unidentified): it holds most of the long
+  half-life tail (h 90% point 341 vs 262 when the grid cut sigma_d at e^-2). In (log sigma_d, log q) the sheet is an endless funnel; random-walk
+  Metropolis there gave ESS 25-700 per 160k evaluations and biased quantiles (up to 0.3 in log), with or without wide steps, a log-s
+  parameterisation, a half-life Gibbs step or independence proposals. Sampling (log h, log V, w), V = sigma_d^2 + q (pinned by the data) and
+  w = q / V in (0, 1) (share of each day's move that is permanent), turns the funnel into a bounded strip: ESS 400-3800 per 20k iterations of
+  16 chains (4-5 s for T = 750). Box at 5 prior sds (beyond it the Cholesky loses precision: at q ~ 1e-200 a chain accepted a garbage likelihood).
+* Checks (tests/test_online.py, all pass): `_forward` equals the dense multivariate-normal log-likelihood and the exact filtered centre to 1e-8;
+  path draws match the exact conditional; log-likelihood differences match the October Kalman code to < 1e-3; GridOU's closed form matches direct
+  quadrature over mu; MCMC quantiles match the exact grid (long runs: every 5-95% quantile of h, s, q within Monte Carlo noise, 4 test paths).
+* Simulation-based calibration (`scripts/09_check_sampler.py`, 500 datasets from the prior, T = 300): rank histograms uniform for h, s, q, w,
+  today's centre mu_T and mu_150 (chi-square p 0.12 / 0.996 / 0.17 / 0.050 / 0.32 / 0.063; tail shares 4.4-6.6% vs 5%).
+
+## 2026-11-07 — PRE-REGISTRATION: what matters when trading Bertram bands with real money (simulation E1-E4; development data R1-R3)
+Written before any of it was run. Simulation units: s = 1 at the start. Engine (`src/project/simtrade.py`): one bundle; decide at the close of
+day t with estimates from data up to t; fill at the close of t + 1 ("next close") unless stated; cost c per round trip, half at each fill; long
+when x <= centre - h, short when x >= centre + h; exit at the opposite band frozen at entry, a stop 3 s-hat beyond the entry band, no time cap;
+h = Bertram's max-Sharpe band with rf = c (depends on s and c only). Sharpe = annualised mean / sd of daily P&L including flat days, median
+over paths; differences are paired across paths with SEs.
+E1 execution and holding, constant OU: half-lives 5 / 10 / 20 / 40 / 80, c/s 0.02 / 0.1 / 0.3, 100 paths, 2500 days, trading days 500-2499;
+   estimators: oracle, 252-day window posterior medians (OnlineOU; no entry when under half the draws revert), 504-day window. One change at
+   a time from the base: same-close fills; time cap 20; exit at the centre; Bertram's max-return band; exits that move with the estimates.
+E2 moving centre, half-life 20: worlds fixed / drift sqrt(q) 0.03 / drift 0.1 / jumps +-2 s every 300 days on average / random walk (no
+   reversion); policies oracle, z = 2 on 252 days (exit at the mean), 252-day window plug-in, PathMCMC plug-in (500-day window, theta refit
+   every 20 days, centre filtered daily), PathMCMC gate p0 0.8 / 0.9 (plug-in signal AND posterior P(beyond the band) >= p0); c/s 0.1 and 0.02.
+   Also: RMSE and 90% coverage of each filtered centre. Reading rule: the gate helps only if its paired Sharpe difference vs the PathMCMC
+   plug-in is > +2 SE in some world without being < -2 SE in the fixed world.
+E3 reversion dies: OU half-life 10 for days 0-1499, then a random walk with the same daily shock sd; control = OU throughout; trading days
+   500-2999; c/s 0.1. Policies: window plug-in; PathMCMC plug-in and gate 0.8; kill switches on the window plug-in: K1 stand aside while the
+   window posterior P(h > 60) > 0.5; K2 stand aside while the last 10 shadow trades net < 0; K3 stop for good once the drawdown exceeds twice
+   the annualised P&L sd of the first 252 trading days. Scores: control Sharpe (cost of false alarms), P&L after day 1500, days to stand aside.
+E4 what to expect live, from E1's window cells (next close): probability of a losing year, max drawdown in annual P&L sds, years to t = 2.
+R  development data only (2010-17; contract histories from 2005; the panel is cut at 2017-12-31 on load), both cracks, c = $0.05/bbl:
+   R1 slope of the next-20-session change on the deviation from the contract's trailing 252-session mean (pooled; block bootstrap by
+   contract) against the martingale value 0; R2 PathMCMC posteriors (h, s, w) at month-ends on the held contract; R3 the E2 policies on the
+   held contract, next-session fills, forced exit 5 sessions before the deadline. Reading rule: the earlier conclusion (no tradable reversion)
+   stands unless a policy has t > 2 in both cracks.
+
+## 2026-11-07 — RESULT E1 + E4: execution and holding on a true OU (`scripts/10_execution_map.py`, `results/extension/tables/execution_*.csv`, `live_expectations.csv`)
+Run as pre-registered. Sharpe of daily P&L, median over 100 paths, c/s = 0.1; base = 504-day window posterior, next-close fill, opposite band, stop, no cap:
+half-life 5 / 10 / 20 / 40 / 80: base 2.29 / 1.81 / 1.29 / 0.88 / 0.54; oracle 2.33 / 1.87 / 1.40 / 0.99 / 0.71; 252-day window 2.24 / 1.76 / 1.21 / 0.81 / 0.46.
+* 20-session cap: 2.26 / 1.73 / 1.14 / 0.61 / 0.05 (paired z -6 to -41 across all cells): it destroys the strategy at slow reversion.
+* Same-close fill (not executable): +20% Sharpe at half-life 5, +8-10% at 10, +4-7% at 20, ~0 beyond -- the price of a one-day delay.
+* Exit at the centre: +13% at half-life 5, +9% at 10, neutral at 40-80. Max-return band and moving exits: no effect (|z| <= 3.8, mostly < 2).
+* Share of oracle P&L: 504-day window 93-99% (h <= 20), 87-89% (40), 69-77% (80); 252-day window 86-97%, 75-79%, 43-66%.
+* E4 (504-day window, c/s 0.1): losing years 0 / 0 / 1 / 9 / 22%; median max drawdown 0.49 / 0.62 / 0.82 / 1.11 / 1.45 annual P&L sds (90th pct
+  0.58-1.96); years to t = 2 at the median Sharpe 0.8 / 1.2 / 2.4 / 5.2 / 13.6; trades 12 / 7.5 / 4.5 / 2.5 / 1.6 per year.
+
+## 2026-11-07 — RESULT E2: moving centre and the posterior gate (`scripts/11_moving_centre_trading.py`, `results/extension/tables/moving_centre_trading*.csv`)
+Run as pre-registered (the run took 2 h instead of 15 min because the Mac slept between jobs; rerun under `caffeinate` from then on).
+Sharpe, c/s = 0.1, fixed / drift .03 / drift .1 / jumps / random walk: oracle 1.34 / 1.38 / 1.04 / 1.21 / --; PathMCMC plug-in 1.32 / 1.24 / 0.69 / 0.67 / -0.08;
+window plug-in 1.17 / 1.17 / 0.61 / 0.54 / -0.07; z = 2 1.13 / 1.18 / 0.58 / 0.54 / -0.11; gate 0.8 1.18 / 1.09 / 0.51 / 0.41 / -0.28; gate 0.9 0.91 / 0.78 / 0.35 / 0.29 / -0.25.
+* Reading rule: the gate does NOT help. Paired vs the PathMCMC plug-in it loses 4-15 SE in every reverting world (c/s 0.1 and 0.02).
+* The PathMCMC plug-in beats the 252-day window by 2.2-7.1 SE and z = 2 by 1.6-5.4 SE in the reverting worlds; in the fixed world mostly via its longer
+  window (E1: 504 vs 252 days is worth ~0.08 Sharpe at half-life 20). Centre RMSE (s units) path vs window: 0.49 vs 0.48 (fixed), 0.77 vs 0.85 (drift .1), 0.81 vs 0.90 (jumps).
+* Random walk: the gate is an abstention switch (0.1 vs 1.7 trades a year; P&L -0.05 vs -0.35 s a year; 28% vs 64% of paths losing).
+* Where the centre moves, feasible policies earn ~50-60% of the oracle's P&L. Filtered-centre 90% coverage 0.97-0.99 (conservative; sd 0.85 s in the fixed world).
+
+## 2026-11-07 — RESULT E3: reversion dies (`scripts/12_reversion_dies.py`, `results/extension/tables/reversion_dies*.csv`)
+Run as pre-registered (half-life 10, c/s 0.1, 100 paths per world). Control (OU throughout): window plug-in Sharpe 1.72; K1/K2/K3 identical
+(no false alarms; K1 fired briefly on 1 path); PathMCMC plug-in 1.79; gate 0.8 1.84 with 8% less P&L (53.0 vs 57.5 s over the last 1500 days); oracle 1.86.
+Break (random walk from day 1500), P&L over the 1500 days after, s units (the 1000 days before earn ~36): window plug-in -3.35 (SE 1.46); K1 -3.02
+(first aside after 161 days, but resumes: aside 30% of days); K2 -1.93 (570 days; 24% of paths never); K3 -0.94 (634 days; 18% never);
+PathMCMC plug-in -2.22; PathMCMC gate 0.8 -0.05 (SE 0.61); oracle +0.10.
+* A dead spread bleeds slowly (costs, stop-outs) rather than crashing. Simple switches react in 160-630 days. The moving-centre gate is the best
+  switch: ~zero loss after the break. With E2 (half-life 20, where it cost Sharpe): the gate is insurance, not alpha.
+
+## 2026-11-07 — RESULT R1-R3: development data 2010-17 (`scripts/13_dev_crack.py`, `results/extension/tables/dev_r*.csv`); panel cut at 2017-12-31 on load
+* R1 slope of the next-20-session change on the deviation from the contract's trailing 252-session mean (trailing-sd units; block bootstrap by
+  contract): gasoline +0.001 (SE 0.088, 96 contracts), distillate +0.142 (0.079, 94). OU around that mean: -0.50 / -0.29 / -0.16 at half-life
+  20 / 40 / 80. Half-life <= 40 rejected by 3.3 SE (gasoline) / 5.5 SE (distillate); 80 by 1.8 / 3.8 SE. No reversion (distillate leans to continuation).
+* R2 PathMCMC at 96 month-ends (500-session windows), medians: half-life 81 (10-90%: 11-834) gasoline, 216 (18-1222) distillate; P(h < 20) 0.20 / 0.11;
+  permanent share w 0.38 / 0.57 (simulated: fixed-centre OU 0.03, centre drifting 0.1 s/day 0.15, random walk 0.64); today's centre sd 1.6 / 1.7 s;
+  cost/s 0.026 / 0.020. The constant-centre 252-day posterior on the same windows: half-life 33 / 40, P(no reversion) 0.06 / 0.07 -- falsely confident.
+* R3 backtest, $/bbl per bundle net of $0.05, both cracks: z = 2 -59.1 (t -1.26); window plug-in -69.0 (t -1.28); PathMCMC plug-in -52.0 (t -0.97);
+  gate 0.8 -18.2 (t -1.11, 29 trades); gate 0.9 +5.1 (t +0.66, 8 trades). Reading rule: nothing has t > 2 in both cracks; the October conclusion stands.
+
+## 2026-11-07 — RESULT: stage 8 rerun with the fixed sampler (`scripts/08_moving_centre.py`)
+Max R-hat 1.004-1.016 in 5 of 6 cells (was up to 2.58); one jump-world path 1.145 (ESS 132). Centre-path 90% coverage 0.90-0.995; band width
+1.1-1.4 s (fixed centre), 2.6-3.7 s (moving). The 2026-11-06 numbers stand; their convergence caveat is resolved except for jumps (misspecified).
+
+## 2026-11-07 — PRE-REGISTRATION: a selective pairs book (low permanent share w, news filter, short holding), written before running
+Hypothesis from tonight's EDA (`experiments/eda_etf_pairs`, exploratory): pairs whose moving-centre posterior puts little of each day's move
+into the permanent part (low w) revert out of sample; jump-driven stretches do not. Requested by Hjalmar ("1+ Sharpe if implemented
+correctly; if not, report and understand why"). Known exposure: the EDA looked at 11 large-cap stock pairs and EWA/EWC over 2006-2026
+(free data); those 11 stock pairs are excluded from U1's books; the EDA saw no w effect in 2013-19 and a strong one in 2020-26.
+U1 (primary) S&P 500 stocks, CRSP pull, DEVELOPMENT 2001-2012 ONLY (equity protocol 2026-10-22; data cut at 2012-12-31 on load).
+  Formations every January and July, 2003-01 .. 2012-07 (20); formation = previous 504 sessions; trading = next 126 sessions (cut at 2012-12-31).
+  Candidates: point-in-time S&P members with a point-in-time GICS industry group (ggroup), price >= $5 on the formation date, no missing
+  return in the formation window; pairs within the same ggroup. Prices = CRSP total-return indices (ret); a delisting adds dlret on the
+  last day (missing dlret: -30% for codes 500-599, else 0) and closes any open position there.
+  Pre-filter: the 60 pairs with the smallest sum of squared differences of formation-normalised indices (Gatev distance), excluding the 11 EDA pairs.
+  Spread = log index Y - beta log index X, beta = formation OLS (frozen). PathMCMC on the 504 formation sessions (prior from the window,
+  16 chains, 1500 warm-up + 3000 iterations): posterior median w and half-life.
+  Books: LOW-W = the 30 candidates with w at or below the candidates' median (primary); HIGH-W = the other 30; ALL = all 60.
+U2 (second universe, new to us) 21 iShares MSCI country ETFs that existed by 2003 plus SPY (free daily data, all still listed), every pair a
+  candidate, same pipeline, formations every January and July from 2005-01 to 2026-07 (walk-forward, nothing fitted on later data).
+  Costs stated: one quoted spread per leg per round trip, 5 bp for SPY EWJ EWZ EWG EWU EWC EWA EWY EWT EWH EWW, 15 bp for the rest.
+Rule (all books, both universes): z = (spread - mean of last 60) / sd of last 60 (data up to the close of t). Enter when |z| >= 1.5 unless
+  the news filter fires (in the last 5 sessions the largest one-day spread move exceeds 3 formation daily-change sds and is at least half of
+  the 5-session move, same sign); fill at the next close. Exit decision when z crosses 0, after 20 sessions held, or |z| >= 4; fill at the
+  next close. Close everything at the period end. One position per pair; $1 long / $beta short (or the reverse); P&L per unit of gross notional.
+  U1 costs: half the CRSP closing quoted spread of each leg at each fill (missing quote: the leg's median of the prior 20 days, else 10 bp).
+  Book return = equal committed capital per pair (idle pairs earn 0); daily, net and gross.
+Reading rules: (1) w hypothesis supported if LOW-W minus HIGH-W net Sharpe > 2 SE (monthly block bootstrap) in U1; (2) worth a validation run
+  if LOW-W's net Sharpe >= 0.5 with t >= 2 over 2003-12 in U1 (the hoped-for 1+ is reported against this). U2 is read the same way, by period.
+  Variants, reported as diagnostics and never substituted for the primary: no news filter; 10-session time stop; VIX scaling (position x
+  min(VIX/20, 2)); Bertram band on the window posterior instead of z.
+
+## 2026-11-07 — RESULT: selective pairs book (`experiments/selective_pairs/`; pre-registered above); 2013+ equity data untouched
+U1 S&P 500 same-industry pairs, CRSP 2003-2012 (20 formations x 60 pairs, survivorship-free, quoted-spread costs), primary rule:
+  LOW-W net Sharpe 0.20 (t 0.63; gross 0.52; +5.2 bp net per trade, 8.6 bp cost), HIGH-W 0.16, ALL 0.23. LOW minus HIGH +0.04 (SE 0.45).
+  Reading rules: (1) w hypothesis NOT supported in U1; (2) LOW-W net Sharpe < 0.5: NOT worth a validation run, so 2013-17 stays closed.
+  Variants (diagnostic): no news filter LOW 0.33 / HIGH 0.41 / ALL 0.46 (the filter hurt); hold 10 negative (-0.22 / -0.07); VIX scaling
+  0.12 / 0.19; Bertram band on the window posterior LOW 0.40 / HIGH -0.12 (difference +0.53, SE 0.39).
+U2 country ETFs 2005-2026 (44 formations, stated costs): LOW-W net Sharpe 0.26 (t 1.21; gross 0.67), HIGH-W -0.03, ALL 0.13; LOW minus
+  HIGH +0.29 (SE 0.15, 1.9 SE: just short of the 2-SE rule) and positive in every variant (+0.14 to +0.29). Best net Sharpe anywhere 0.31.
+Diagnostics (exploratory): no clean VIX dependence in stock pairs; ETF LOW-W earns most at VIX > 30 (Sharpe 0.57, 447 days); U1 and U2 books
+  correlate 0.15, combined Sharpe 0.18 (2005-12). Exploratory 500-stock industry-relative 5-day reversal (one-day wait, quoted spreads,
+  2003-12): gross Sharpe 0.54, net -0.01 (vol-scaled: gross 0.56, net -0.58); +19% in 2008, net Sharpe -0.47 when VIX < 20.
+Reading: daily-close mean reversion in these instruments has a gross Sharpe ceiling of ~0.5-0.85 and costs take 60-100% of it; the hoped-for
+  1+ is not reachable this way. The permanent share w is a modest selection signal in ETF pairs (avoiding high-w pairs avoids the losers) and
+  none in stock pairs. The news filter and short holding hurt in both universes.
+
+## 2026-11-08 — Precision of the selective-pairs result: the test cannot distinguish 0 from 0.5 (Hjalmar: "Sharpe above 0.5 is reasonably strong")
+Correct: 0.5 was the pre-registered bar, and the earlier "does not reach 1" framing understated the uncertainty. `experiments/selective_pairs/{stats,diversification}.py`.
+* Monthly block-bootstrap 95% intervals: stocks LOW-W 0.20 [-0.33, 0.76]; ETFs LOW-W 0.26 [-0.05, 0.58]; best of 36 cells 0.46 [-0.09, 1.01].
+  Every interval with a positive estimate contains BOTH 0 and 0.5, so the data cannot confirm or refute a 0.5 edge. The ETF block SE
+  (0.163) is SMALLER than the asymptotic (0.221) -- the book's daily returns are mildly negatively autocorrelated -- putting it 1.6 SE from 0.
+* Years of data for t = 2: true Sharpe 1.0 -> 4; 0.5 -> 16; 0.3 -> 44; 0.26 -> 59. (So the 90-day paper window in ~/kalman-pairs-spread,
+  SE ~2.0, cannot distinguish a 1.0 strategy from a 0 strategy; it tests the plumbing.)
+* DIVERSIFICATION CEILING: average pair-to-pair P&L correlation 0.0197 (stocks) / 0.0657 (ETFs). SR_book = SR_pair sqrt(n / (1 + (n-1) rho)):
+  30 pairs 0.20 / 0.26 (as run), 200 pairs 0.29 / 0.31, unlimited 0.33 / 0.32. The 30-pair book is already near its own limit; adding pairs
+  is NOT the lever. At 200 pairs the ETF book has only 14 effective independent bets.
+* What would reach 0.5: 1.6-1.7x the current per-pair edge, the same multiple in both universes. A trade is gross 14-17 bp against 9-10 bp of
+  cost, so paying HALF the spread (passive/limit execution) gives ~1.8x -> projected 200-pair Sharpe 0.53 (stocks) / 0.55 (ETFs); a quarter
+  gives 0.65-0.67. Upper bounds: a posted order is not always filled and fills are adversely selected. This is the only lever found that is
+  big enough, and it makes the problem a market-making one.
+* Causal volatility targeting (scale by the book's own trailing 60-session vol) lifts stocks LOW-W 0.20 -> 0.53 (excluding 2008-09: 0.38 -> 0.71,
+  so not a crisis artifact) but does nothing for ETFs (0.26 -> 0.24); selected post-hoc from three scaling choices, median leverage 1.6x (cap 5x).
+  Equal-risk scaling (1/pairs-on) hurt. Treat as a hypothesis for a pre-registered test.
+* Concentration: ETF LOW-W takes 62% of its total from 2015-16, 13 of 22 years positive. Time in market is fine: ~16 of 30 pairs on, 99.6% of days.
+* A first "best of 30" null was WRONG (independent monthly sign flips per cell pretends 36 overlapping views of the same trades are independent,
+  making the null far too generous: null median 0.52 > observed 0.46). Corrected version (one sign draw per month per universe, shared across
+  cells) is running.
+
+## 2026-11-08 — RESULT: stocks against bonds (`experiments/stock_bond/run.py`), Hjalmar's "naturally opposing forces" idea
+Design fixed before running; daily closes 2003-2026, all funds still listed; spreads in LOG prices; walk-forward beta per year, frozen.
+First, the sign: with Cov(S,B) < 0, Var(S - beta B) = Var(S) + beta^2 Var(B) - 2 beta Cov is LARGER than either leg, so a long-short spread in
+negatively correlated assets is a leveraged directional bet, not a hedge. The hedge for negative correlation is to hold BOTH long.
+* A. The correlation is not stable. SPY/TLT rolling 252-session return correlation: -0.10 (2003-07), -0.53 (2008-12), -0.36 (2013-19),
+  -0.34 (2020-21), +0.02 (2022-23), +0.12 (2024-26); range -0.77 to +0.32, positive in 21% of windows. Same flip for QQQ/IWM/EFA vs TLT.
+* B. The hedge ratio is the real "scaling problem with time", and no transformation fixes it: OLS beta on log levels for SPY/TLT ranges
+  -1.95 to +1.21 (median 0.20, range 15x the median); IWM/TLT and EFA/TLT have median beta ~0.02 and -0.01, i.e. no relationship, so the
+  "spread" is just the stock leg. Contrast SPY/QQQ (genuinely related): beta 0.50-1.05, range 0.71x median.
+* C. No stock-bond spread reverts beyond its random-walk control: excess 5-session slope |t| <= 1.63 for every pair (SPY/EFA is +1.71, i.e.
+  LESS reverting than a random walk). A causal volatility-matched beta gives the same (t -0.41 SPY/TLT, +0.02 SPY/IEF). Permanent share w
+  0.17-0.41 against ~0.03 for a true OU; posterior half-lives 29-138 sessions. Trading nets ~0 (-0.028 to +0.021 per year, log units).
+* D. There IS short-horizon cross-asset reversal: stock-minus-bond relative strength reverses at 1 session (t -7.2 / -8.4 / -6.2 for
+  SPY-TLT / SPY-IEF / QQQ-TLT) and 5 sessions (t -3.6 / -3.1 / -3.1), and not at all at 20-60 sessions. Same shape as the sector-ETF reversal:
+  real, but at the horizon where the bid-ask spread takes it.
+* E. Where the idea does pay. Volatility-balanced LONG BOTH (causal 252-session vol weights): Sharpe 0.84 (SPY+TLT) and 0.97 (SPY+IEF),
+  against 0.25 / 0.10 for the same pair traded as a spread and 0.65 for SPY alone. Best Sharpe of anything tested in this whole sweep --
+  and it comes from Hjalmar's observation, harvested as diversification rather than as a trade.
+  Honest caveats: not market-neutral (equity + duration risk, and a falling-rate tailwind over most of 2003-2026); 2022-23 Sharpe -0.45 /
+  -0.28 (-6.4% / -2.7% per year) exactly when the correlation turned positive; 5 of 6 sub-periods 0.73-1.50 and it beats SPY alone in 4 of 6.
+Reading: the negative stock-bond correlation is valuable and the user's intuition is right, but it is a portfolio-construction edge (it pays
+you for not having to predict anything), not a mean-reverting spread. A spread trade needs a STABLE relationship, which these two do not have.
+
+## 2026-11-08 — RESULT: corrected multiple-testing null for the selective pairs book (`experiments/selective_pairs/null_best.py`)
+36 cells looked at (5 variants x 3 books x 2 universes, plus the 6 volatility-targeted books). Best cell: stocks LOW-W with volatility
+targeting, 0.529. Null = monthly sign flips with ONE draw per month per universe, shared across cells, so the cells stay as correlated as
+they really are (different views of the same trades).
+* Correct null: median best-of-36 = 0.383, 95th percentile 0.776, p = 0.249. The best number we found is NOT significant once the search is
+  counted; with no edge at all, searching 36 views of this data typically produces a best cell near 0.38 and exceeds 0.53 a quarter of the time.
+* The earlier independent-flip null (median 0.541, p = 0.538) was too generous, as suspected.
+Methodological note worth keeping: a hand-picked best-of-many pairs backtest should be read against a ~0.4 (up to ~0.8) no-edge baseline.
+This is the quantitative reason the ~/kalman-pairs-spread book's 1.5-2.5 per-pair backtest Sharpes, chosen on 2015-21 data, were suspicious.
+
+## 2026-11-08 — RESULT: negatively correlated assets (`experiments/negative_corr/run.py`), Hjalmar's "find negative correlation" idea
+30 liquid multi-asset ETFs (equity, bond, commodity, currency), 2008-2026, walk-forward: formation 252 sessions, select the 10 most
+negative / 10 most positive / 10 random pairs, freeze, then measure the next 126 sessions. Maths first: with Cov < 0 the LOW-variance
+combination is the SUM, not the difference, so negative correlation argues for holding both, and a spread is a leveraged directional bet.
+* **CORRELATION PERSISTS, UNLIKE REVERSION.** Over 16,446 pair-periods: out-of-sample correlation = 0.025 + 0.874 x formation correlation,
+  R2 = 0.75. The most-negative selection goes -0.571 (formation) -> -0.478 (realised) and stays negative in 95.5% of cases. This is the
+  sharpest contrast in the whole sweep: every reversion signal tested died out of sample; correlation is genuinely predictable.
+* Risk cancellation is real: diversification ratio (portfolio vol / weighted average leg vol) 0.506 for NEG, 0.975 for POS, 0.781 for RAND.
+* Long-both, volatility-balanced, weights frozen: NEG Sharpe 0.98 at 5.5% vol (net 4.5%/yr); POS 1.02 at 15.5% vol (net 10.8%); RAND 0.76 at
+  11.1%. So selecting NEGATIVE correlation does NOT beat selecting POSITIVE correlation on Sharpe -- it delivers a similar Sharpe at a third
+  of the volatility (and POS is mostly equity-equity pairs riding 2009-21). NEG clearly beats RAND.
+* THE SPREAD VERSION FAILS as the sign argument predicts: the sum combination's 5-session slope -0.186 vs a random-walk control -0.183,
+  excess -0.003 (t -0.47); and trading NEG pairs as a long-short spread gives Sharpe -0.191 (POS +0.120).
+* Screen composition: bond-equity 31%, currency-equity 29%, currency-currency 16%, commodity-currency 12%, bond-currency 11%. The
+  currency-currency pairs (UUP against FXE) are mechanical mirrors and nearly cash when held together. Excluding them the result holds:
+  319 pair-periods, -0.525 -> -0.414, 95% still negative, diversification ratio 0.550, Sharpe 1.01 at 6.2% vol.
+* Whole-universe book, inverse volatility over all 30 assets, frozen each period: Sharpe 0.72, 4.5%/yr at 6.2% vol, worst year -8.1%,
+  worst drawdown 21.7%. Against 60/40 SPY+IEF: 0.77, 8.8% at 11.4%, worst year -17.5%, drawdown 35.8%. Against SPY: 0.64, 12.6% at 19.8%,
+  worst year -41.2%, drawdown 68.0%. By period, risk parity / 60-40 / SPY: 0.51/0.41/0.18 (2008-12), 1.08/1.38/1.17 (2013-19),
+  0.71/1.10/0.96 (2020-21), 0.05/-0.01/0.19 (2022-23), 1.57/1.22/1.19 (2024-26).
+Reading: the idea is right and it is the only thing in this sweep that replicates out of sample -- but it is BETA, not alpha. These are
+long-only portfolios carrying market and duration risk, helped by a bond bull market through 2021, and all three books went to ~0 in 2022-23
+when inflation turned correlations positive. It is the right way to HOLD assets, not an edge over the market, and nobody pays a fee for it.
+The honest frontier remains: alpha at daily frequency needs passive execution (see 2026-11-08 precision entry).
+
+## 2026-11-08 — RESULT: MCMC posterior screen, "which assets is this method for?" (`experiments/mcmc_screen/`)
+Hjalmar: still exploratory, wants the optimal assets for the Bertram + MCMC method. Two parts.
+A. CONSOLIDATION (`consolidate.py`): every moving-centre posterior fitted in this project, 4,926 formation-window fits, ranked by
+   the design map's joint condition (posterior half-life <= 20 sessions AND permanent share w <= 0.15). Simulation reference:
+   a true fixed-centre OU gives w ~ 0.03, a random walk w ~ 0.64 with half-life ~270.
+   | instrument | hl median | w median | both conditions | fits |
+   | same-index ETF twins | 1.0 | 0.004 | 95% | 86 |
+   | S&P 500 same-industry stock pairs | 18.8 | 0.037 | 44% | 1200 |
+   | country ETF pairs | 28.4 | 0.121 | 23% | 2580 |
+   | same-class ETF pairs | 7.8 | 0.265 | 19% | 397 |
+   | economically linked pairs | 43.3 | 0.183 | 13% | 216 |
+   | stock vs bond | 66.1 | 0.293 | 6% | 256 |
+   | crack-spread futures | 119.5 | 0.468 | 3% | 191 |
+   ANSWER: same-industry large-cap stock pairs. w = 0.037 is the simulated value for a GENUINE fixed-centre OU and the half-life sits
+   just inside the design map. Twins score better on OU-likeness but their half-life is 1 session. Crack futures at w 0.47 are nearly
+   random walks -- the same verdict October reached by a different route. The moving-centre model earns its keep on same-class ETF pairs:
+   shortest half-life in the table (7.8, 59% under 20) so a plain OU fit would rank them top, but w = 0.265 vetoes them, and they were
+   indeed the worst performers in the first screen (-0.36 book Sharpe).
+B. PROSPECTIVE SCREEN (`screen.py`, `analyze.py`): all 435 pairs of 30 liquid ETFs x 2009-2026 = 7,746 pair-years, volatility-matched
+   hedge ratio frozen per year (the OLS log-level ratio is unusable, DECISIONS 2026-11-08), posterior from 504 formation sessions, then
+   the next calendar year out of sample. Absolute net P&L per pair-year (spread units per unit gross notional):
+   everything -0.0070 z-rule (t -7.47) / -0.0095 Bertram (t -9.92); half-life <= 20 only -0.0044 / -0.0048; w <= 0.15 only -0.0060 /
+   -0.0093; BOTH conditions +0.0008 (t 0.22) / +0.0020 (t 0.49), 241 pair-years, 54% positive.
+   * So in multi-asset ETF pairs the posterior screen is a real FILTER -- it moves a reliably losing strategy (t -9.9) to break-even
+     (t +0.5) -- but it does not create an edge. The joint condition holds in only 3.1% of these pair-years against 44.2% of CRSP
+     same-industry stock pair-years: a 14x difference, and the decisive reason stock pairs are the right instrument.
+   * METHODOLOGICAL: the 5-session slope-to-formation-mean test and net P&L DISAGREE. Short half-life predicts reversion by the slope
+     test (excess -0.0119, t -4.92) and low w predicts LESS reversion (+0.0125, t +4.97), yet the joint condition gives the best P&L.
+     Reason: low w with a long half-life means "nothing is happening", while short half-life with high w means "a fast wiggle on a
+     drifting centre" -- detectable by the slope test, untradeable. Do not use the slope test alone as a tradability proxy.
+   * SNOOP, not a finding: adding a third condition (top quartile of trade count) to the BOTH group gives +0.0148 (t 2.24) on 88
+     pair-years. Chosen after looking; needs its own pre-registered test.
+   * Earlier analysis bug, fixed: an initial version scored each pair-year by max(z-rule, Bertram), which turned a negative number into
+     a positive one. Rules are now reported separately.
+
+## 2026-11-08 — RESULT: wide stock-pair screen (`experiments/wide_stock_screen/`), DEVELOPMENT 2003-2012 ONLY; 2013-17 still closed
+Exploratory, Hjalmar's "find me where it does work". 300 same-industry S&P 500 pairs per formation (5x the earlier 60), point-in-time
+membership and GICS, delisting returns, volatility-matched hedge ratio frozen, posterior from 504 formation sessions, 20 formations,
+6,000 pair-periods. Rule: z-rule, enter 1.5 sd, exit at the 60-session centre, 4-sd stop, NO time cap, next-close fills, actual CRSP
+quoted spread at every fill, costs at 100/50/25% to bracket crossing against posting.
+BOOK-LEVEL (the only honest measure; per-trade statistics were biased, see below). Net Sharpe, 10 years:
+  all 300 pairs      0.88 (t 2.78) crossing | 1.06 half | 1.15 quarter;  1.32%/yr at 1.6% vol; 1,918 trades/yr
+  in-region only     0.77 (t 2.42) | 0.90 | 0.97
+  closest 60         0.60 (t 1.90) | 0.74 | 0.81
+  per trade: gross 29.2 bp, cost 8.7 bp, net 20.6 bp, mean hold 25.6 sessions, 20.9% force-closed at the window end
+  year profile: 9 of 10 positive, worst -0.75% (2007), max drawdown 3.18% against 1.32%/yr
+* THE POSTERIOR FILTER DOES NOT HELP WITHIN A GOOD UNIVERSE. Per trade, in-region 19.4 bp vs out-of-region 20.9 bp (win rate 64.7%
+  vs 64.5%) -- indistinguishable, slightly worse. It only trades a quarter as much (3,834 vs 15,226 trades), losing diversification,
+  so the book falls 0.88 -> 0.77. Correct reading of w and the half-life: they identify WHERE the method belongs (stock pairs 44%
+  in-region against crack futures 3%) but do NOT discriminate between pairs inside a suitable universe.
+* WHERE 0.88 COMES FROM, against the pre-registered 0.20: no news filter (+0.26 in the earlier run), no 20-session cap (E1 predicted
+  this), volatility-matched beta instead of OLS on log levels, and 5x the pairs. All four were chosen AFTER seeing results on this same
+  development data, so 0.88 is a tuned in-sample number, not a validated edge.
+* CONCENTRATION: 55% of the 10-year return is 2008-09. Excluding them: Sharpe 0.76, 0.75%/yr. Consistent with Nagel -- reversal is paid
+  liquidity provision and pays most when liquidity is scarce.
+* NON-PRICE STATE AT ENTRY (trade level, cost = half, sub-$1bn names excluded as stale quotes): dollar volume > 2x its 60-day median
+  -9.5 bp against +27.7 bp below 0.8x (volume = information = permanent, the Engelberg-Gao-Jagannathan mechanism confirmed on our own
+  data); spread vol 20d/252d > 1.4 -192.8 bp against +21.5 bp below 0.7 (and that bucket is 2007-08, so it is the crisis); |z| at entry
+  > 2.0 negative against +24.9 bp below 1.7 (deeper divergence = more likely news); posterior half-life <= 10 +30.6 bp against +5.3 bp
+  above 40; w <= 0.05 +15.2 bp against +6.3 bp above 0.3. Quoted-spread widening was non-monotone -- the one feature that misbehaved.
+* THREE BUGS FOUND AND FIXED IN THIS RUN, each inflating the result; all numbers above are post-fix:
+  1. Costs were passed as half-spreads where simtrade.trade expects the full round trip (c/2 charged per fill x 2 fills) -- a factor of
+     2 understatement. Verified by hand: a 1% quoted spread per leg must cost 2% of leg-A notional per round trip.
+  2. The cost used each window's MEDIAN quoted spread, but 44% of entries occur when the spread is above 1.5x its 60-day median.
+  3. simtrade.trade does not force-close at the series end, so positions still open at each window end were dropped from the trade
+     list -- exactly the divergences that never converged. Completed trades summed to +40.5 while the book earned +21.4.
+     Switched to pairbook.trade_pair (actual quote at each fill, forced close); integrity now checks exactly: book P&L = sum of trades.
+DECISION POINT for Hjalmar: the pre-registered spec failed its 0.5 bar; this one clears it on development data with a coherent
+mechanism and 9 of 10 positive years. Freezing it and spending 2013-2017 once is now justified. Needs his go-ahead and the pooled
+val+test decision (FRAMEWORK section 4) BEFORE the data is opened.
+
+## 2026-11-08 — RESULT: volume INSIDE the moving-centre model (`scripts/14,15,16`, `src/project/online.py`)
+Hjalmar: "volume makes sense, we would just need to include it inside the MCMC somehow or filter on it." Done exactly, not as a veto.
+MODEL. x_t = mu_t + y_t, y OU(h, s), mu_t = mu_{t-1} + N(0, q_t), log q_t = log q0 + gamma z_t, z = standardised log dollar volume
+(larger leg, relative to its trailing 60-session median, causal). gamma > 0 would say heavy volume moves the centre for good, i.e. the
+Engelberg-Gao-Jagannathan mechanism written into the model: on such a day the filtered centre moves toward the price, the deviation the
+rule sees shrinks, and it declines to trade of its own accord. `CovPathMCMC`, sampled in (log h, log V, w, gamma).
+EXACTNESS. The path's precision stays tridiagonal with a day-specific q, so the O(T) integral is unchanged. `_forward_v` equals a dense
+multivariate-normal log-likelihood AND the exact filtered centre to 1e-8 with a different q every day, and reduces exactly to
+`_forward` when q is constant (tests/test_online.py, both pass). Same for `_forward_vv` with both variances day-specific.
+A. IDENTIFIABILITY (stage 14, T = 504, 6 paths per cell). gamma is recovered with NO false positives (at gamma = 0 the posterior
+   excludes zero 0% of the time at every drift level, median -0.05 to +0.06) but only once the centre genuinely moves:
+   drift sqrt(q0)/s = 0.05: gamma = 1 recovered as 0.16, excludes zero 0% -- NOT identifiable
+   drift 0.15: gamma 1 -> 0.89, gamma 2 -> 1.94, excludes zero 100%
+   drift 0.40: gamma 1 -> 0.86, gamma 2 -> 1.99, excludes zero 100%
+   Side effect, and the October problem again: with a drifting centre the half-life and s inflate badly (truth 20 and 1.0 read as
+   64-121 and 1.8-2.4 at drift 0.15, and 125-241 and 2.5-4.0 at drift 0.40). Adding gamma does not fix the slow-reversion/drifting-centre
+   confusion; it adds a third way to explain the same variance. Filtered-centre RMSE improves only when drift AND gamma are both large
+   (drift 0.40: 0.88 vs 1.66 at gamma 1, 1.10 vs 4.36 at gamma 2); at gamma = 0 or moderate drift it is slightly worse.
+   REAL DATA SIT IN THE UNIDENTIFIABLE REGIME: implied daily drift sqrt(q)/s is 0.046 (median) for CRSP same-industry stock pairs,
+   0.061 for the wide 300-pair screen, 0.064 country ETF pairs, 0.100 multi-asset ETF pairs; only 11-19% of pair-periods exceed 0.15.
+B. POOLING (stage 15). gamma is a market property, not a pair's, and the likelihood separates, so the pooled profile over 6,000
+   pair-periods (3M observations), each pair's (h, s, q0) held at its gamma = 0 posterior median (a CONSERVATIVE choice), gives
+   gamma = +1.50, 99% of pairs positive, log-LR over gamma = 0 of 274,832. This is how the filter's information is recovered:
+   pooled across pairs, not inside one window.
+C. THE CONTROL, AND IT MATTERS (stage 16). Volume is correlated with volatility, and the stage-15 model lets only the PERMANENT
+   variance respond to z, so ordinary volatility clustering has nowhere to go but gamma. Adding a transitory loading
+   log v_t = log v0 + delta z_t and profiling jointly (1,200 pair-periods, 12x12 grid):
+     joint maximum gamma = +0.4, delta = +0.6;  gamma at delta = 0 was +1.4;  delta at gamma = 0 is +0.6
+     log-LR joint over gamma-only 20,414;  log-LR joint over delta-only (gamma = 0) 981
+   So TWO THIRDS of the stage-15 gamma was volatility clustering misattributed to the permanent channel. What survives: volume raises
+   BOTH variances, the permanent one by x1.49 / x2.23 / x3.32 at a 1 / 2 / 3-sd volume day, and that permanent-specific loading is
+   real (log-LR 981 over gamma = 0). But delta > gamma, so the permanent SHARE actually FALLS slightly on high-volume days
+   (0.037 -> 0.025 at z = 2). Volume marks "more variance of both kinds", not "more permanent repricing" in proportional terms.
+READING. The trade-level result (high volume -> worse trades, -9.5 bp against +27.7 bp) is therefore explained by RISK rather than by
+permanence: a trade entered on a volume spike faces x2.2 the permanent drift and x3.3 the transitory variance in absolute terms, for the
+same fixed band. The implied fix is risk scaling rather than a permanence veto -- consistent with the much stronger volatility-regime
+feature (20d/252d vol > 1.4: -192.8 bp) and with causal volatility targeting lifting the stock book 0.20 -> 0.53 (2026-11-08 precision).
+
+## 2026-11-08 — RESULT: THE PROPOSAL'S OWN POLICY SET ON STOCK PAIRS (`scripts/18`, `19`), development 2003-2012 only
+Hjalmar corrected a drift on my part: earlier runs had slid into z-score rules, rolling-mean centres and band widening, none of
+which are in the proposal. These two stages run the proposal (ProjectProposal_DataDriven.pdf S3) UNCHANGED -- joint (kappa, s, mu)
+posterior under its own priors, Bertram's m*(theta, c), entry at |S - mu_hat| >= m*, exits FROZEN at entry (opposite boundary,
+4 s0 stop, 20-session cap), next-session fills, fixed round-trip cost scenarios -- with the only change being the asset: S&P 500
+same-industry stock pairs (the class the posterior screen picked) instead of crack spreads. 1,500 pair-periods, refit every 5
+sessions on the trailing 252. GridOU.draws added: joint (kappa, s, mu) draws from the proposal's posterior, exact up to its grid.
+H2, INDEPENDENT POLICIES (net P&L per pair-period, log-spread units per unit gross notional):
+  cost bp             0       5      10      20      40   break-even
+  z = 2          0.0009  0.0005 -0.0000 -0.0010 -0.0028    10 bp
+  MLE plug-in    0.0037  0.0027  0.0000 -0.0032 -0.0088    10 bp
+  posterior plug 0.0054  0.0034  0.0021 -0.0009 -0.0067    17 bp
+  filter .90/.25 0.0001  0.0016 (t 2.06) 0.0014 -0.0001 -0.0002   19 bp
+  filter .95/.25 0.0002  0.0016 (t 2.21) 0.0011 +0.0003 -0.0001   35 bp
+  * Bertram beats z = 2 by about 5x at 5 bp -- the replication's value proposition holds on this asset.
+  * The POSTERIOR plug-in beats the MLE plug-in at every cost and lifts break-even 10 -> 17 bp: propagating posterior uncertainty
+    into the threshold is worth something. This is the clearest positive result for the Bayesian layer in the whole project.
+  * The gate doubles break-even again (35 bp) and is the only policy still positive at 20 bp -- but see H3.
+H3, THE MATCHED REPLAY (section 5), 5 bp, accept-or-skip on the baseline's OWN 9,307 trades -- AND IT FAILS:
+  cell       accepted  accepted bp  baseline bp  count-matched  p_count  depth-matched  p_depth
+  0.80/0.25       536         2.22         7.87           7.62     0.64           5.66     0.59
+  0.90/0.25       383        -9.21         7.87           7.42     0.83           5.91     0.80
+  0.95/0.25       280        -8.10         7.87           7.48     0.78           6.12     0.74
+  0.90/0.50      1276         1.08         7.87           7.79     0.78           6.66     0.72
+  Random count-matched subsets of the baseline beat the gate's picks 59-83% of the time, and depth-matched subsets 59-80%.
+  THE GATE DOES NOT SELECT BETTER TRADES. Its advantage as an independent policy comes from differences in timing and position
+  occupancy created by abstention -- exactly the selection effect the proposal's section 5 was written to detect, now detected.
+Diagnostic: Bertram's band at these costs is ~0.20-0.34 s, and the median entry sits at 3.3x the band (29.5% within 2x). So the
+rule trades often on a narrow band, which is Bertram's correct prescription at low cost, not a degeneracy.
+READING for the paper: on an asset where the method works, the Bayesian contribution is in the THRESHOLD (posterior plug-in beats
+MLE plug-in, break-even 17 vs 10 bp), not in the GATE (fails the matched replay). That is a direct, controlled answer to H2 and H3,
+and it is consistent with the October crack-spread finding that the gate trades less and earns less -- but now with the control.

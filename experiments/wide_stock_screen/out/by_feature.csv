@@ -1,0 +1,28 @@
+bucket,feature,trades,net_bp,t,win,held
+"(0.0, 0.9]",quoted spread vs its 60-day median,3914.0,25.404,3.547,0.567,21.478
+"(0.9, 1.1]",quoted spread vs its 60-day median,13871.0,8.958,3.062,0.549,20.631
+"(1.1, 1.5]",quoted spread vs its 60-day median,3860.0,-4.679,-0.584,0.533,20.223
+"(1.5, 99.0]",quoted spread vs its 60-day median,16871.0,7.635,2.043,0.554,19.702
+"(0.0, 0.8]",dollar volume vs its 60-day median,2908.0,27.717,3.298,0.604,21.323
+"(0.8, 1.2]",dollar volume vs its 60-day median,13636.0,12.736,3.408,0.573,20.974
+"(1.2, 2.0]",dollar volume vs its 60-day median,17215.0,10.765,3.359,0.545,20.237
+"(2.0, 99.0]",dollar volume vs its 60-day median,5878.0,-9.453,-1.505,0.504,18.641
+"(0.0, 0.7]","spread vol, 20-day vs 252-day",31537.0,21.506,9.939,0.583,20.294
+"(0.7, 1.0]","spread vol, 20-day vs 252-day",5259.0,-14.693,-2.187,0.449,21.137
+"(1.0, 1.4]","spread vol, 20-day vs 252-day",2098.0,-35.135,-2.674,0.419,19.4
+"(1.4, 99.0]","spread vol, 20-day vs 252-day",743.0,-192.785,-4.779,0.351,18.958
+"(6.0, 6.7]","smaller leg's market cap (log10, $thousands)",8982.0,6.436,1.078,0.545,20.72
+"(6.7, 7.3]","smaller leg's market cap (log10, $thousands)",25033.0,10.044,3.923,0.557,20.274
+"(7.3, 99.0]","smaller leg's market cap (log10, $thousands)",5622.0,13.301,3.001,0.548,19.977
+"(0.0, 1.7]",|z| at entry,20559.0,24.889,8.865,0.672,19.834
+"(1.7, 2.0]",|z| at entry,5322.0,25.531,3.731,0.541,25.881
+"(2.0, 2.5]",|z| at entry,7053.0,-22.056,-3.749,0.391,23.111
+"(2.5, 99.0]",|z| at entry,6703.0,-16.111,-3.11,0.364,14.537
+"(0.0, 0.05]",posterior permanent share w,10631.0,15.237,3.473,0.554,20.329
+"(0.05, 0.15]",posterior permanent share w,13418.0,8.307,2.222,0.554,20.262
+"(0.15, 0.3]",posterior permanent share w,8670.0,7.745,1.763,0.549,20.221
+"(0.3, 1.01]",posterior permanent share w,6918.0,6.276,1.136,0.553,20.619
+"(0.0, 10.0]",posterior half-life,4782.0,30.551,4.587,0.574,19.678
+"(10.0, 20.0]",posterior half-life,7439.0,11.79,2.4,0.555,19.765
+"(20.0, 40.0]",posterior half-life,10533.0,5.757,1.326,0.546,20.592
+"(40.0, 1000000000.0]",posterior half-life,16883.0,5.306,1.593,0.55,20.608

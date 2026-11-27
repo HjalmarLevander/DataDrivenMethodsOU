@@ -6,7 +6,50 @@ foundation the rest of the project stands on.
 import numpy as np
 import pytest
 
+from project import models
 from ouspread.core import bertram, ou
+
+
+class TestOneImplementation:
+    """The Bertram formulas must exist once. `scripts/03_replicate.py` is graded against
+    project.models; if ouspread grows its own copy, the tests check one implementation
+    while the replication runs the other and nothing catches the drift."""
+
+    @pytest.mark.parametrize("name,origin", [("m_star", "m_star"), ("rate", "rate"),
+                                             ("mean_round_trip_time", "expected_cycle_time"),
+                                             ("bertram_signal", "bertram_signal")])
+    def test_reexports_project_models(self, name, origin):
+        assert getattr(bertram, name) is getattr(models, origin)
+
+    def test_exact_solver_is_the_same_root_find(self):
+        for s, c in [(0.02, 0.003), (0.01, 0.001), (0.03, 0.006)]:
+            assert bertram.m_star_exact(s, c) == pytest.approx(models.m_star_foc(s, c), rel=1e-12)
+
+
+class TestBertramSignal:
+    """The one place the rule is stated: below -m* buy, above +m* sell, inside do nothing."""
+
+    def test_action_matches_the_band(self):
+        s, c = 1.0, 0.05
+        m = float(models.m_star(s, c))
+        assert models.bertram_signal(-m - 1e-9, s, c)["action"] == "LONG"
+        assert models.bertram_signal(m + 1e-9, s, c)["action"] == "SHORT"
+        assert models.bertram_signal(0.0, s, c)["action"] == "FLAT"
+        assert models.bertram_signal(0.99 * m, s, c)["action"] == "FLAT"
+
+    def test_acts_on_the_deviation_not_the_level(self):
+        s, c, mu = 1.0, 0.05, 40.0
+        m = float(models.m_star(s, c))
+        assert models.bertram_signal(mu - m - 1e-9, s, c, mu=mu)["action"] == "LONG"
+        assert models.bertram_signal(mu, s, c, mu=mu)["action"] == "FLAT"
+
+    def test_kappa_does_not_move_the_band(self):
+        """Bertram's structural fact: kappa rescales time, not the entry."""
+        a = models.bertram_signal(0.3, 1.0, 0.05, kappa=np.log(2) / 5)
+        b = models.bertram_signal(0.3, 1.0, 0.05, kappa=np.log(2) / 200)
+        assert a["m_star"] == pytest.approx(b["m_star"], rel=1e-12)
+        assert a["action"] == b["action"]
+        assert a["expected_cycle_time"] < b["expected_cycle_time"]
 
 
 class TestBertramThreshold:

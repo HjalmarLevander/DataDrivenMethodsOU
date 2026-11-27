@@ -1,8 +1,13 @@
 # Experiments
 
-One folder per person: `experiments/hjalmar/`, etc. Your own space — scratch
+One folder per person: `notebooks/hjalmar/`, etc. Your own space — scratch
 scripts, notebooks, half-ideas. Nobody reviews it and nothing here needs to be
 clean.
+
+**These folders are gitignored.** They live on your own machine only, so cloning
+this repo gives you an empty `notebooks/`. That is deliberate: exploratory work is
+a research notebook, not a deliverable, and it was costing us marks on repository
+structure. Nothing in the graded pipeline reads from here.
 
 Two rules:
 

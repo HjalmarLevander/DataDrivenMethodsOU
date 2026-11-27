@@ -25,3 +25,7 @@ results/*/
 data/interim/
 !results/replication/
 !results/extension/
+
+# Exploratory scratch work. Kept on disk, out of the repo: this is a research
+# notebook, not a deliverable, and the graded pipeline never imports it.
+notebooks/hjalmar/

@@ -1,0 +1,13 @@
+half_life,policy,return_per_year_s,sharpe_median,sharpe_pooled,share_paths_losing
+5,oracle,20.906,2.79,2.794,0.0
+5,flat,20.653,2.755,2.736,0.0
+5,"normal, right",20.594,2.762,2.743,0.0
+5,"normal, wrong",20.508,2.749,2.738,0.0
+20,oracle,5.76,1.443,1.445,0.0
+20,flat,5.123,1.274,1.134,0.125
+20,"normal, right",5.473,1.352,1.367,0.0
+20,"normal, wrong",5.506,1.363,1.358,0.0
+60,oracle,1.934,0.833,0.819,0.0
+60,flat,1.412,0.596,0.526,0.21
+60,"normal, right",1.863,0.795,0.785,0.005
+60,"normal, wrong",1.791,0.764,0.75,0.0
