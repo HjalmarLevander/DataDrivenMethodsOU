@@ -1578,3 +1578,38 @@ rule trades often on a narrow band, which is Bertram's correct prescription at l
 READING for the paper: on an asset where the method works, the Bayesian contribution is in the THRESHOLD (posterior plug-in beats
 MLE plug-in, break-even 17 vs 10 bp), not in the GATE (fails the matched replay). That is a direct, controlled answer to H2 and H3,
 and it is consistent with the October crack-spread finding that the gate trades less and earns less -- but now with the control.
+
+## 2026-11-26 — RESULT: the frozen posterior + Bertram engine on every futures calendar spread and butterfly (`experiments/futures_spreads/`), DEVELOPMENT <= 2017 ONLY
+**Pre-registration.** `experiments/futures_spreads/PREREG.md`, written before any universe P&L was seen. It records one dated deviation: the permutation null is a bridge, so it was replaced by resampling with replacement, and both nulls are reported. Full write-up: `OVERNIGHT_2026-11-26.md`. 2018+ was never loaded.
+
+**Results**
+- **HE[V][Z0] (yesterday's hog result) was partly stale December prices.** Gated on volume, it makes about $250 a year per lot. The feed's open interest is unusable for this check: it reports 0 while contracts trade 1,000+ a day.
+- **420 combos in 35 markets.** Butterflies earn and calendar spreads about 0, which matches 2026-10-25.
+- **Livestock butterflies (21), one lot each:**
+  - $11.2k / $12.0k a year, daily Sharpe 1.70 / 1.30 (2000-10 / 2011-17), every year positive;
+  - survives a one-session delay, a volume >= 100 gate, every vote / cap / prior setting, and up to 4-6x the cost.
+- **Nulls.**
+  - Against the random-walk null, every variant passes every book test (25 reps).
+  - Against the bridge null, the prior variants' universe-wide profit is NOT significant (a: 1.30 vs 1.53). Livestock butterflies beat it in all variants: 2.31 / 1.84 / 1.78 vs 1.22 / 0.40 / 0.45.
+- **The HW10-style seasonal z = 2 benchmark loses** on the same universe (-0.96 / -1.35).
+
+**Proposed validation (not run, Hjalmar's call).** 21 livestock butterflies, variant (a), frozen code, entries 2018-20, CUT 2020-12-31. Success = mean net per trade > 0 with t >= 2 AND dollar Sharpe >= 0.5.
+
+## 2026-11-26 (midday) — MCMC in the engine, look-ahead audit, the proposal's benchmarks (`experiments/futures_spreads/`), DEV <= 2017
+**MCMC.** `mcmc.py` adds the submitted proposal's posterior (priors on log h, log s, mu; graded `log_post`), sampled by 500 persistent Metropolis-Hastings chains, as variants (am) and (a0m).
+- Validated against `JointMH` (4 x 20,000) on the identical target, 144 days: 0 decisions differ, median quantile gap at the Monte Carlo floor.
+- Livestock butterflies with (am): $7.5k / $6.5k a year, daily Sharpe 1.47 / 0.91. Exact draws (a): 1.76 / 1.36.
+- MCMC trades about half as often because the log-uniform half-life prior puts about 30% of its mass on half-lives of 200-2,000 sessions (density proportional to 1/(phi |log phi|)).
+
+**Audit.** `audit_lookahead.py` corrupts all prices and volumes after a cutoff, rebuilds everything, and requires every decision before it to be identical: 600 / 600 pass.
+- Positive control: a planted one-day leak is caught in 13% of checks, so a systematic leak would fail about 18 of 138.
+- Fixed: one shared random stream across overlapping contract years coupled votes across the cutoff. There is now one stream per contract year, and all real data was rerun.
+- Universe check: hogs with May included gives the same result.
+
+**Benchmarks.**
+- MLE plug-in: -0.13 / -0.25 overall, 1.12 / 1.24 on livestock.
+- Gatev rolling z = 2: -1.80 / -4.66 overall, 0.70 / 1.64 on livestock.
+- Against the posterior: 0.68 / 1.27 exact, 0.69 / 1.02 MCMC.
+- Reading: the posterior beats the plug-in by abstaining when uncertain; on livestock flies every rule earns.
+
+**Validation proposal.** Primary rule changed to (am), MCMC, with (a) reported alongside. Still not run; Hjalmar's call.

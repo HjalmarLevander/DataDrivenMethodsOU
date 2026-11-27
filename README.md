@@ -1,72 +1,107 @@
-# Bertram (2010) replication and an MCMC extension for crack-spread trading
+# Bertram (2010) replication and an MCMC extension on futures butterflies
 
 **Paper:** W. K. Bertram (2010), *Analytic solutions for optimal statistical arbitrage trading*, Physica A 389(11), 2234-2243.
 Equation, table and figure numbers in this repository follow the 2009 version of the paper (SSRN 1505073).
 **Team:** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
-Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between symmetric
-bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost. Further, it also maximizes sharpe.
+Bertram's paper is analytic: it derives the expected trade-cycle time of an Ornstein-Uhlenbeck spread traded between
+symmetric bands -m and +m, and the band m* that maximises the expected return per unit time net of a fixed cost (and,
+in a second version, the Sharpe ratio). It reports no empirical results and assumes the OU parameters are known and
+constant. The project has two stages:
 
-It reports no empirical results that assumes that unknown non-constant varibles in OU processes are known and constant. The goal of this project is to reproduce the results of Bertram and then extend it by using MCMC to estimate key varibles like $\kappa, \sigma$.
+1. **Replication.** Reproduce Bertram's results by (1) evaluating his formulas, (2) solving for m* three independent
+   ways, and (3) checking the formulas against simulated OU first-passage times.
+2. **Extension.** Estimate the OU parameters (kappa, mu, sigma) with MCMC instead of assuming them, and trade Bertram's
+   bands from the posterior rather than from a point estimate, on futures butterflies.
 
-We reproduce its stated results by (1) evaluating its formulas, (2) solving for m* three independent ways, and
-(3) checking the formulas against simulated OU first-passage times.
+## Setup and reproduction
 
-## Setup and reproduction (for running in your own environment)
-
-Requirements: Python 3.10 or newer. No market data or WRDS account is needed for the replication stage as parameters are supplied by Bertram's paper.
+Requirements: Python 3.10 or newer.
 
 ```bash
-# 1. get the code (unzip the archive, or clone) and enter the folder
 cd DataDrivenMethodsOU
-
-# 2. create a fresh environment and install the package with its dependencies
 python3 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-# 3. reproduce Bertram (2010) and run the checks
-python scripts/03_replicate.py       # or: make replicate   (takes about 8-10 minutes)
+# Stage 1: reproduce Bertram (2010) and run the checks (no market data needed; about 8-10 minutes)
+python scripts/03_replicate.py       # or: make replicate
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
+
+# Stage 2: the extension (needs the course's futspread package and its WRDS Datastream futures data; about 10 minutes)
+export PYTHONPATH=/path/to/DataDrivenMethodInFinance   # folder that contains futspread/
+export FUTSPREAD_ROOT=/path/to/futspread_data          # default ~/futspread_data
+python scripts/05_stage2.py          # or: make stage2
 ```
 
-Step 3 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's Figures 1-5) in `results/replication/figures/` (copies are already committed).
-The output is deterministic: the seed is set in `configs/config.yaml`, which is where all parameters are located. 
+Stage 1 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's
+Figures 1-5) in `results/replication/figures/` (copies are committed). All parameters and the seed are in
+`configs/config.yaml`, so the output is deterministic.
 
-**Extension (optional, preliminary).** `make all` (or scripts `01_get_data.py` -> `04_extend.py` in order) also runs the
-extension. Its market-data part needs the WRDS Datastream futures tables: `01_get_data.py` reads a local copy if
-`data.local_cache` in `configs/config.yaml` points to one, otherwise it pulls from WRDS (requires a WRDS login). Without
-data, `04_extend.py` still runs its simulated part. 
+## Stage 2: the extension
 
-If you run `01_get_data.py` change `wrds_user` inside `configs/config.yaml` to your own WRDS username. 
+**What we trade.** Futures butterflies: for three consecutive delivery months of one commodity,
+X_t = P(month 1) - 2 P(month 2) + P(month 3). A fly is neutral to the price level and to a straight-line slope of the
+futures curve; what is left is curvature (one month out of line with its neighbours), the part of the curve most
+plausibly mean reverting. We model X_t as an OU process, dX = kappa (mu - X) dt + sigma dW.
 
-Note: the extension is still in progress and should not be seen as completed.
+**Universe.** The 46 futures series of the course's futspread data, minus the four crack instruments and two markets
+with no history before 2018: 34 markets. Liquid delivery months only; every three consecutive liquid months make a fly.
+A trade needs every leg to trade at least 20 contracts a day (20-day median) and on the signal day.
+
+**Selection.** Before trading, each fly is tested for mean reversion on its 2000-10 data only: a pooled AR(1)
+(Dickey-Fuller) regression, with the p-value from the fly's own simulated random walks. Flies with p < 0.001 are
+traded.
+
+**The daily rule** (`src/project/futures/engine.py`). At each close:
+
+1. update the posterior of (kappa, mu, sigma) with the proposal's Metropolis-Hastings sampler: 500 chains kept through
+   the contract year, the proposal's priors, and earlier contract years counted as 250 sessions of data;
+2. for each of the 500 posterior draws, compute Bertram's band;
+3. if at least 70% of the draws put X_t beyond the band, sell (or buy) one fly at the next close;
+4. exit at the opposite band, after 63 sessions, or just before expiry. Cost: 2.5 bp of each leg's notional per side.
+
+The benchmark is identical except that it uses the single MLE (AR(1)) estimate instead of the 500 draws.
+
+**Data discipline.** Only data up to 2017 is used; 2018 onward is held back as a test that has not been run. The
+selection uses 2000-10, so 2011-17 is out of sample for it. Decisions at close t trade at close t+1, and an audit that
+corrupts all later data leaves every earlier decision unchanged (600 of 600 checks, run on the research version of
+this engine, which `src/project/futures/` reproduces trade for trade).
+
+**Result** (`results/stage2/summary.csv`, `equity.png`). 100 of 189 flies pass the filter (energy 38, grains 28,
+softs 15, metals 10, livestock 8, dairy 1). $1M, sized to 10% volatility on 2000-10, no compounding:
+
+| | Sharpe 2000-10 | Sharpe 2011-17 | profit per year 2000-10 / 2011-17 | max drawdown 2000-10 / 2011-17 |
+|---|---|---|---|---|
+| MCMC posterior | 0.80 | **1.14** | $80k / $94k | 21% / 13% |
+| MLE plug-in | **0.95** | 1.04 | $95k / $105k | 12% / 11% |
+
+The selection carries out of sample: flies that rejected a random walk in 2000-10 earn in 2011-17, and the flies it
+rejects earn about nothing. On the selected flies the two estimators are close. The posterior's advantage is
+abstention: it takes about half as many trades, and on flies whose OU fit is weak it stays out where the plug-in keeps
+trading and loses (across all 404 flies and spreads without the filter: MCMC Sharpe 0.78 / 0.54, MLE 0.16 / 0.48, worst
+drawdown 18% vs 48%). The details are in `report/research_log/DECISIONS.md`.
 
 ## Pipeline
 
-| Stage | Script | What it does | Input | Output | Needed for the replication? |
-|---|---|---|---|---|---|
-| 1 | `scripts/01_get_data.py` | copies (or pulls from WRDS) the raw futures contract tables | local copy or WRDS login | `data/raw/` | no |
-| 2 | `scripts/02_build_dataset.py` | builds the gasoline and distillate crack spreads, one delivery month at a time | `data/raw/` | `data/processed/` | no |
-| 3 | `scripts/03_replicate.py` | reproduces Bertram (2010) on simulated OU paths, in five steps (cycle time, convergence, optimal band, variance, Sharpe band) | `configs/config.yaml` | `results/replication/` | **yes, this is the replication** |
-| 4 | `scripts/04_extend.py` | extension (preliminary): estimated parameters, MCMC vs MLE vs z = 2 | config, `data/processed/` | `results/extension/` | no |
+| Stage | Script | What it does | Output |
+|---|---|---|---|
+| data | `scripts/01_get_data.py`, `02_build_dataset.py` | raw futures tables (local copy or WRDS) and the crack spreads used by `04` | `data/` |
+| 1 | `scripts/03_replicate.py` | reproduces Bertram (2010) on simulated OU paths: cycle time, convergence, optimal band, variance, Sharpe band | `results/replication/` |
+| 1b | `scripts/04_extend.py` | first version of the extension on crack spreads (estimated parameters, MCMC vs MLE vs z = 2) | `results/extension/` |
+| 2 | `scripts/05_stage2.py` | the extension on futures butterflies: selection, MCMC vs MLE, $1M book | `results/stage2/` |
 
-All logic lives in `src/project/`; the scripts only call it. `models.py` holds Bertram's formulas and the OU simulation.
+## Where things are
 
-## Results map
-
-| Paper result | Our output | What it shows |
-|---|---|---|
-| Expected cycle time `E[T] = (2 pi / kappa) erfi(m / (sqrt(2) s))` | `results/replication/tables/T1_cycle_time.csv`, figure F1 | formula vs 4000 simulated cycles per cell, half-lives 20 and 60 |
-| (simulation accuracy) | `T1b_cycle_time_convergence.csv` | the simulation (Wiener increments, Euler steps) converges to the formula as the step shrinks: +6.0% at dt 0.01, +0.9% at 0.001, +1.6% +- 1.7% at 0.0001 |
-| Optimal band m* maximising (2m - c) / E[T] | `T2_m_star_vs_cost.csv`, figure F2 | first-order-condition root, lookup table and brute-force argmax agree to 1e-4 |
-| m* depends on (kappa, sigma) only through s = sigma / sqrt(2 kappa) | figure F3, `tests/test_bertram.py` | identical m*(c) curves for half-lives 20 and 60 |
-| Variance of the trade length | `T3` | Bertram's eq. (10) against simulated trades; it matches (his Psi is the digamma shifted by psi(1)). The printed equation has two typos: w2(m) for w2(m-bar), sqrt2 x for sqrt2 z. |
-| **The replication report** | `report/replication_walkthrough.md` | the write-up: the model, how we simulate it, each result checked against simulation and against Bertram's tables and figures |
-| Extension: MCMC posterior thresholds vs MLE and z = 2 | `results/extension/tables/A_simulated.csv`, `B_crack_dev.csv`, figure A | preliminary, for the proposal resubmission; not part of the reproduction |
-
-## Layout
-
-`src/project/` holds all logic (`models.py` Bertram formulas, simulation, MLE, posterior; `data.py` fixed-contract spreads; `features.py`
-signals; `evaluation.py` backtest and metrics); `scripts/` are thin entry points run in order; `results/` is generated and can be deleted.
-Research code and history: `src/ouspread/` (the research package used by `notebooks/`), `notebooks/hjalmar/` (exploratory scripts; never the source of a reported result), and `report/research_log/` (proposal versions and `DECISIONS.md`, the append-only log of every pre-registration, deviation and result). `tests/test_no_lookahead.py` guards against look-ahead.
+| Path | What |
+|---|---|
+| `src/project/models.py` | Bertram's formulas (m*, cycle time), OU simulation, MLE |
+| `src/project/futures/` | stage 2: `universe.py` (markets, flies, liquidity gate), `select.py` (AR(1) filter), `mcmc.py` (posterior sampler), `engine.py` (daily rule) |
+| `src/project/` (other files) | stage 1 and 1b logic: data, features, evaluation, plotting |
+| `src/ouspread/` | research package; stage 2 uses its posterior density (`models/mcmc/metropolis.py`) |
+| `scripts/` | thin entry points, run in order |
+| `tests/` | formula checks and look-ahead guards |
+| `report/replication_walkthrough.md` | the stage 1 write-up |
+| `report/research_log/proposal.pdf` | the submitted proposal |
+| `report/research_log/DECISIONS.md` | dated log of every pre-registration, deviation and result |
+| `configs/config.yaml` | stage 1 parameters and seed |

@@ -1,1 +1,0 @@
-~/.venv/bin/python -W ignore scripts/03_replicate.py >  2>&1  4795.96s user 31.42s system 796% cpu 10:06.22 total
