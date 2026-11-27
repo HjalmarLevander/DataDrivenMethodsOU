@@ -29,7 +29,7 @@ python scripts/03_replicate.py       # or: make replicate
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 
 # Stage 2: the extension (needs the course's futspread package and its WRDS Datastream futures data; about 10 minutes)
-export PYTHONPATH=/path/to/DataDrivenMethodInFinance   # folder that contains futspread/
+export PYTHONPATH=/path/to/   # folder that contains futspread/
 export FUTSPREAD_ROOT=/path/to/futspread_data          # default ~/futspread_data
 python scripts/05_stage2.py          # or: make stage2
 ```
