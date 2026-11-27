@@ -4,28 +4,39 @@ __pycache__/
 venv/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 .DS_Store
-
-# Data is pulled, not committed. data/pull.py must regenerate everything here.
-data/raw/
-data/processed/
-data/cache/
-
-# Result directories are committed SELECTIVELY: keep the ones a paper figure
-# cites, ignore exploratory runs. See results/README.md.
-results/*/
-!results/README.md
-
-# Large binaries do not belong in git history.
+.env
 *.pkl
 *.parquet
 *.npz
-.env
+
+# Data is pulled, not committed.
+data/raw/
+data/processed/
+data/cache/
 data/interim/
+
+# Results: only what the README cites.
+results/*
+!results/README.md
 !results/replication/
 !results/extension/
+!results/stage2/
+results/stage2/trades.csv
 
-# Exploratory scratch work. Kept on disk, out of the repo: this is a research
-# notebook, not a deliverable, and the graded pipeline never imports it.
-notebooks/hjalmar/
+# Research history: kept on disk, out of the repo. The record of every result is report/research_log/DECISIONS.md.
+experiments/
+notebooks/
+scripts/*
+!scripts/01_get_data.py
+!scripts/02_build_dataset.py
+!scripts/03_replicate.py
+!scripts/04_extend.py
+!scripts/05_stage2.py
+report/research_log/*
+!report/research_log/DECISIONS.md
+!report/research_log/proposal.pdf
+!report/research_log/proposal.tex
+!report/research_log/derivation_m_star.md

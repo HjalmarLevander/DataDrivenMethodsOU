@@ -1,1 +1,0 @@
-~/.venv/bin/python -W ignore scripts/04_extend.py > results/extend_log.txt 2>  157.18s user 3.88s system 644% cpu 24.999 total
