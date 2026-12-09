@@ -28,11 +28,16 @@ pip install -e ".[dev]"
 python scripts/03_replicate.py       # or: make replicate
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 
-# Stage 2: the extension (needs the course's futspread package and its WRDS Datastream futures data; about 10 minutes)
-export PYTHONPATH=/path/to/DataDrivenMethodInFinance   # folder that contains futspread/
-export FUTSPREAD_ROOT=/path/to/futspread_data          # default ~/futspread_data
-python scripts/05_stage2.py          # or: make stage2
+# Stage 2: the extension (about 10 minutes; requirements below)
+export PYTHONPATH=/path/to/DataDrivenMethodInFinance   # the folder that contains futspread/
+export FUTSPREAD_ROOT=/path/to/futspread_data          # only if the data is not in ~/futspread_data
+python scripts/05_stage2.py          # or: make stage2; --vote 0.6 changes the MCMC agreement threshold
 ```
+
+**Stage 2 requires access to `futspread`**, the course's futures data package (written by the instructor, not
+included in this repository), and to the WRDS Datastream futures data it reads (`trdstrm`, a WRDS licence is needed).
+Point `PYTHONPATH` at the folder containing `futspread/` and `FUTSPREAD_ROOT` at its data folder, as above. Only data
+up to 2017-12-31 is read.
 
 Stage 1 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's
 Figures 1-5) in `results/replication/figures/` (copies are committed). All parameters and the seed are in
@@ -81,6 +86,33 @@ rejects earn about nothing. On the selected flies the two estimators are close. 
 abstention: it takes about half as many trades, and on flies whose OU fit is weak it stays out where the plug-in keeps
 trading and loses (across all 404 flies and spreads without the filter: MCMC Sharpe 0.78 / 0.54, MLE 0.16 / 0.48, worst
 drawdown 18% vs 48%). The details are in `report/research_log/DECISIONS.md`.
+
+### In progress (Dec 2026): entry rule and exit. Not yet in the committed code
+
+These changes have been tested but are not yet in `engine.py`. The table above still uses the original rule.
+
+- **Entry, "keep 80%" (the professor's rule).** A signal at close t no longer fills unconditionally at close t+1.
+  We compute the net edge e = s (mu_t - X) - cost, with the centre and band frozen at t. On day t+1, about
+  5 minutes before the close (we use the settlement price as a stand-in), we trade only if e_{t+1} > 0 and
+  e_{t+1} >= 0.8 e_t. Otherwise we skip the trade. This filters out flies that revert overnight before we can get in.
+  Thresholds from 60% to 100% give about the same result.
+- **Exit at theta, not at the opposite band.** We close when X gets back to the centre mu, not at -m. Few trades ever
+  reach -m (about 44%), and the theta exit tested better.
+- **Results** (Sharpe, one lot per fly, the 2000-10 selected flies; no 2018+ data used):
+
+  | rule | train 2000-10 | test 2011-17 |
+  |---|---|---|
+  | MCMC 60%, fill t+1 regardless | 1.13 | 1.45 |
+  | MCMC 60%, keep 60% (best setting on train) | 2.33 | **1.63** |
+  | MLE, keep 80% | 2.05 | 1.90 |
+
+  Train numbers use flies selected on that same period, so quote the test column. The gain from the keep rule is worth
+  about one tick per contract. With 1 extra tick of slippage per contract on both entry and exit, MCMC keep 60% falls
+  to about 0.8 on test (MLE keep 80%: about 0.6). The case for MCMC: it holds up better than MLE as costs rise.
+  Diversification drives much of the Sharpe. A single fly has a median test Sharpe of about 0.2, and P&L across
+  flies is roughly uncorrelated.
+- **Not settled yet:** whether the price 5 minutes before the close really matches settlement (needs intraday data),
+  and opening 2018+ once, on a frozen spec.
 
 ## Pipeline
 

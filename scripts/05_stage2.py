@@ -7,7 +7,10 @@
    sized to 10% volatility on 2000-10, no compounding.
 Writes results/stage2/{selection,trades,summary}.csv and equity.png.  Needs futspread on the path and its data
 (FUTSPREAD_ROOT).  About 10 minutes on 6 cores (NJOBS).
+Options: --vote 0.6 sets the share of posterior draws that must agree (default engine.VOTE = 0.7); a non-default vote
+writes to results/stage2_vote60/ etc. so the committed results stay untouched.
 """
+import argparse
 import os
 
 import matplotlib.pyplot as plt
@@ -19,7 +22,7 @@ from joblib import Parallel, delayed
 from project.futures import engine, select, universe as U
 from project.paths import RESULTS
 
-OUT, NJOBS, CAP, VOL = RESULTS / "stage2", int(os.environ.get("NJOBS", 6)), 1e6, 0.10
+NJOBS, CAP, VOL = int(os.environ.get("NJOBS", 6)), 1e6, 0.10
 PERIODS = {"2000-10": pd.bdate_range("2000-01-01", "2010-12-31"), "2011-17": pd.bdate_range("2011-01-01", "2017-12-31")}
 METHODS = {"mcmc": ("MCMC posterior", "#2a78d6"), "mle": ("MLE plug-in", "#eb6834")}
 
@@ -35,7 +38,8 @@ def ticker_flies(tk):
     return out
 
 
-def trade(code, insts, method):
+def trade(code, insts, method, vote):
+    engine.VOTE = vote                                                    # set inside the worker process
     d, t = engine.run(code, insts, method)
     pv = POINT_VALUE[code.split("[")[0]]
     d = ((d.pnl - d.cost) * pv).rename("usd").reset_index().assign(fly=code, method=method)
@@ -43,7 +47,12 @@ def trade(code, insts, method):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--vote", type=float, default=engine.VOTE, help="share of the 500 draws that must agree (0-1)")
+    vote = ap.parse_args().vote
+    OUT = RESULTS / ("stage2" if vote == engine.VOTE else f"stage2_vote{round(vote * 100)}")
     OUT.mkdir(parents=True, exist_ok=True)
+    print(f"MCMC vote threshold: {vote:.0%}  ->  {OUT}")
     found = sum(Parallel(n_jobs=NJOBS)(delayed(ticker_flies)(tk) for tk in U.TICKERS), [])
     sel = pd.DataFrame([f for f, _ in found]).assign(selected=lambda x: x.p < select.P_MAX)
     sel.to_csv(OUT / "selection.csv", index=False)
@@ -51,7 +60,7 @@ def main():
     print(f"{len(sel)} flies scored on 2000-10, {len(insts)} selected (p < {select.P_MAX}):")
     print(sel[sel.selected].groupby("sector").size().to_string())
 
-    res = Parallel(n_jobs=NJOBS)(delayed(trade)(c, i, m) for c, i in insts.items() for m in METHODS)
+    res = Parallel(n_jobs=NJOBS)(delayed(trade)(c, i, m, vote) for c, i in insts.items() for m in METHODS)
     D, T = pd.concat([r[0] for r in res]), pd.concat([r[1] for r in res])
     T.to_csv(OUT / "trades.csv", index=False)
 
@@ -70,7 +79,7 @@ def main():
     plt.axhline(1, color="#52514e", lw=0.6)
     plt.axvline(U.SPLIT, color="#52514e", lw=0.8, ls="--")
     plt.text(U.SPLIT, plt.ylim()[1], "  2011-17: not used for selection", va="top", fontsize=8, color="#52514e")
-    plt.title(f"{len(insts)} AR(1)-selected butterflies, $1M sized to 10% volatility on 2000-10", fontsize=10)
+    plt.title(f"{len(insts)} AR(1)-selected butterflies, MCMC vote {vote:.0%}, $1M sized to 10% vol on 2000-10", fontsize=10)
     plt.ylabel("equity, $M")
     plt.legend(loc="upper left", frameon=False)
     plt.tight_layout()

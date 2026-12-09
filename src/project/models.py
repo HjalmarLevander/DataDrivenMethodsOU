@@ -286,9 +286,10 @@ def ou_mle(x):
 
 
 @njit(cache=True)
-def _kalman(x, kappa):
-    """OU likelihood with the centre integrated out (flat prior), at unit daily volatility.
-    State = (centre, stretch); returns sum v^2/S, sum log S, and the last centre mean and variance."""
+def _ou_marginal_lik(x, kappa):
+    """OU likelihood with the centre integrated out (flat prior), at unit daily volatility, computed recursively:
+    each day updates the mean and variance of (centre, stretch) and scores the next observation by its prediction error.
+    Returns sum v^2/S, sum log S, and the last centre mean and variance."""
     phi = np.exp(-kappa)
     s2 = 1.0 / (1.0 - phi * phi)
     mu, chi = x[0], 0.0
@@ -318,7 +319,7 @@ def posterior_draws(x, n, rng, s_dev=None):
     s_dev = np.std(x) if s_dev is None else s_dev
     n_obs = len(x) - 1
     kappa = LOG2 / np.exp(LOGH)
-    q, logS, mu, var_mu = np.array([_kalman(x, k) for k in kappa]).T
+    q, logS, mu, var_mu = np.array([_ou_marginal_lik(x, k) for k in kappa]).T
     log_sd = 0.5 * np.log(q / n_obs)                     # daily volatility at its mode
     log_s = log_sd - 0.5 * np.log(-np.expm1(-2 * kappa))
     logp = -0.5 * n_obs * np.log(q / n_obs) - 0.5 * logS - 0.5 * ((log_s - np.log(s_dev)) / 1.5) ** 2

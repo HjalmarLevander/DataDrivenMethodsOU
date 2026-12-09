@@ -35,6 +35,7 @@ scripts/*
 !scripts/03_replicate.py
 !scripts/04_extend.py
 !scripts/05_stage2.py
+!scripts/06_mcmc_vs_mle.py
 report/research_log/*
 !report/research_log/DECISIONS.md
 !report/research_log/proposal.pdf
