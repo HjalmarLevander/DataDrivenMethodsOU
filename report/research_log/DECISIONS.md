@@ -7,6 +7,9 @@ were tried — the alternative is accidental specification search.
 Format: `## YYYY-MM-DD — short title` then what was decided, why, and what it
 rules out.
 
+Scripts and tables cited below that are not in the repository (research scripts beyond `scripts/01-06`, and
+`results/extension/tables/` other than tables A and B) were exploratory and are kept out of the submission.
+
 ---
 
 ## 2026-10-06 — Repository structure

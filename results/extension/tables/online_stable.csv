@@ -1,4 +1,0 @@
-half_life,settle_mu_median,settle_hl_median,never_settled_hl,cover90_mu,cover90_hl,truth_within_half_posterior_sd,no_reversion_share_day30
-5,65.0,325.0,0.003,0.906,0.907,0.394,0.051
-20,310.0,1050.0,0.103,0.875,0.879,0.441,0.103
-60,812.5,1965.0,0.453,0.816,0.831,0.538,0.117
