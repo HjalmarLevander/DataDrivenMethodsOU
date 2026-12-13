@@ -42,7 +42,7 @@ python -m project.futures.engine --period test --method both
 **Part C requires access to `futspread`**, the course's futures data package (written by the instructor, not
 included in this repository), and to the WRDS Datastream futures data it reads (`trdstrm`, a WRDS licence is needed).
 Point `PYTHONPATH` at the folder containing `futspread/` and `FUTSPREAD_ROOT` at its data folder, as above. Only data
-up to 2017-12-31 is read.
+up to 2017-12-31 is read unless the locked 2018-20 test is opened (see Stage 2).
 
 Stage 1 writes `results/replication/tables/T1-T6*.csv` and the figures `F0-F9*.png` and `B1-B5*.png` (Bertram's
 Figures 1-5) in `results/replication/figures/` (copies are committed). All parameters and the seed are in
@@ -59,65 +59,108 @@ plausibly mean reverting. We model X_t as an OU process, dX = kappa (mu - X) dt 
 with no history before 2018: 34 markets. Liquid delivery months only; every three consecutive liquid months make a fly.
 A trade needs every leg to trade at least 20 contracts a day (20-day median) and on the signal day.
 
-**Selection.** Before trading, each fly is tested for mean reversion on its 2000-10 data only: a pooled AR(1)
-(Dickey-Fuller) regression, with the p-value from the fly's own simulated random walks. Flies with p < 0.001 are
-traded.
+**Selection** (`src/project/futures/select.py`). Before trading, each fly is tested for mean reversion: a pooled AR(1)
+(Dickey-Fuller) regression, with the p-value from 200 of the fly's own simulated random walks. Flies with p < 0.001
+are traded. No P&L is used.
+- For 2000-10 and 2011-17, the test uses contract years up to 2010: 100 of 189 flies pass (energy 38, grains 28,
+  softs 15, metals 10, livestock 8, dairy 1).
+- For 2018-20, the same test is refit on all contract years up to 2017 (104 flies, 89 of them shared with the list
+  above). This choice was registered before any 2018+ output was seen (`report/freeze/config_frozen.yaml`).
 
-**The daily rule** (`src/project/futures/engine.py`). At each close:
+**The daily rule** (`src/project/futures/engine.py`; every setting is in `configs/config.yaml`, section `flies:`).
+At each close t:
 
-1. update the posterior of (kappa, mu, sigma) with the proposal's Metropolis-Hastings sampler: 500 chains kept through
-   the contract year, the proposal's priors, and earlier contract years counted as 250 sessions of data;
-2. for each of the 500 posterior draws, compute Bertram's band;
-3. if at least 70% of the draws put X_t beyond the band, sell (or buy) one fly at the next close;
-4. exit at the opposite band, after 63 sessions, or just before expiry. Cost: 2.5 bp of each leg's notional per side.
+1. update the posterior of (kappa, mu, sigma): 500 Metropolis-Hastings chains kept through the contract year, a
+   running-volatility OU likelihood, and earlier contract years counted as 250 sessions of prior data;
+2. for each of the 500 draws, compute Bertram's band m*(s, c), with c = round-trip cost (2.5 bp of each leg's notional
+   per side) plus a 0.5-tick slippage allowance;
+3. **entry:** if at least 50% of the draws put X_t beyond the band, signal a sale (or purchase) of the fly. The centre
+   mu and the edge e_t = |X_t - mu| - c are frozen at t;
+4. **fill at close t+1, only if the edge is still there:** e_{t+1} > 0 and e_{t+1} >= 0.8 e_t, else skip the trade;
+5. **exit** when X is back at the frozen centre mu (checked at a close, traded at the next), or at the last session
+   kept, 2 sessions before first notice. No time cap.
 
-The benchmark is identical except that it uses the single MLE (AR(1)) estimate instead of the 500 draws.
+The benchmark is identical except that it uses the single AR(1) MLE estimate instead of the 500 draws (enter when
+|X - mu| >= 1.0 x band).
 
-**Data discipline.** Only data up to 2017 is used; 2018 onward is held back as a test that has not been run. The
-selection uses 2000-10, so 2011-17 is out of sample for it. Decisions at close t trade at close t+1, and an audit that
-corrupts all later data leaves every earlier decision unchanged (600 of 600 checks, run on the research version of
-this engine, which `src/project/futures/` reproduces trade for trade).
+**The $ book.** $1M, compounding. Each trade targets 5% of the maximum book: W x 10 x equity of gross notional
+(all four contracts counted). Fills are capped by the room left under **10x gross leverage** (net of the entry cost)
+and by 10% of the thinnest leg's 20-session median volume, and rounded to whole flies (n, -2n, n). Margin is
+exchange-style: maintenance per lot = the 99% quantile of the fly's two-session move over the past 250 moves,
+initial = 1.1 x maintenance; a call cuts every position pro rata back to initial margin, at a cost.
+The 10x is a cap, not a target: there are rarely enough open signals to fill it, so the average gross leverage is
+about 5x.
 
-**Result** (`results/stage2/summary.csv`, `equity.png`). 100 of 189 flies pass the filter (energy 38, grains 28,
-softs 15, metals 10, livestock 8, dairy 1). $1M, sized to 10% volatility on 2000-10, no compounding:
+**Data discipline.**
+- Decisions at close t trade at close t+1. `tests/test_engine_lookahead.py` changes all data after a date and checks
+  that every decision up to that date is unchanged, for both the MCMC and the MLE book.
+- The rule was fixed on 2000-10, then frozen with written pass criteria before 2011-17 and 2018-20 were run
+  (`report/freeze/`). Three settings were inherited from earlier work on 2011-17 (the 0.5-tick allowance, keep 80%,
+  no time cap), so **2011-17 is a validation period, not a clean test. 2018-20 is the test.**
+- 2018-20 is locked in the code (`flies.run_oos: false`, plus the environment variable `OOS_CONFIRM=yes`).
+  It was opened only for the registered runs listed in `report/freeze/config_frozen.yaml` (the primary run, a
+  secondary run on the 2000-10 list, and the post-hoc margin run below), and once more to check that this code
+  reproduces them trade for trade. No setting was changed on the strength of a 2018-20 result except the margin rule,
+  disclosed below.
+- Every configuration tried on real data is counted (166) and used to deflate the expected Sharpe
+  (`report/freeze/expectations.md`).
 
-| | Sharpe 2000-10 | Sharpe 2011-17 | profit per year 2000-10 / 2011-17 | max drawdown 2000-10 / 2011-17 |
-|---|---|---|---|---|
-| MCMC posterior | 0.80 | **1.14** | $80k / $94k | 21% / 13% |
-| MLE plug-in | **0.95** | 1.04 | $95k / $105k | 12% / 11% |
+**Results.** 2000-10 and 2011-17 are from `scripts/04_extend.py C` (`results/extension/tables/C_books.csv`,
+`C_mcmc_minus_mle.csv`, `figures/C_equity.png`). 2018-20 is from the frozen runs.
 
-The selection carries out of sample: flies that rejected a random walk in 2000-10 earn in 2011-17, and the flies it
-rejects earn about nothing. On the selected flies the two estimators are close. The posterior's advantage is
-abstention: it takes about half as many trades, and on flies whose OU fit is weak it stays out where the plug-in keeps
-trading and loses (across all 404 flies and spreads without the filter: MCMC Sharpe 0.78 / 0.54, MLE 0.16 / 0.48, worst
-drawdown 18% vs 48%). The details are in `report/research_log/DECISIONS.md`.
+| | trades | Sharpe | return / yr | max DD | avg gross | HAC t | bp / trade | win |
+|---|---|---|---|---|---|---|---|---|
+| **2000-10** (selection period, in sample) | | | | | | | | |
+| MCMC | 805 | 2.24 | 5.5% | 2.2% | 4.7x | 8.12 | 18.9 | 86% |
+| MLE | 917 | 2.04 | 5.0% | 2.7% | 5.6x | 7.67 | 16.0 | 85% |
+| **2011-17** (validation) | | | | | | | | |
+| MCMC | 388 | 1.74 | 4.1% | 2.2% | 5.6x | 5.24 | 16.6 | 85% |
+| MLE | 472 | 1.85 | 4.4% | 2.2% | 6.3x | 5.62 | 15.0 | 84% |
+| **2018-20** (test) | | | | | | | | |
+| MCMC | 97 | 0.97 | 2.3% | 2.4% | 4.6x | 2.05 | 14.6 | 77% |
+| MLE | 148 | 0.86 | 2.4% | 2.5% | 6.8x | 1.94 | 11.4 | 77% |
 
-### In progress (Dec 2026): entry rule and exit. Not yet in the committed code
+Sharpe = mean / standard deviation of daily book returns x sqrt(252), with no risk-free rate subtracted: futures
+need no capital beyond margin, which earns interest anyway, so the P&L is already an excess return. Annual
+volatility is about 2.4% in every period, so the max drawdown happens to be close to one year's volatility.
 
-These changes have been tested but are not yet in `engine.py`. The table above still uses the original rule.
+MCMC - MLE Sharpe, with its 90% paired block-bootstrap interval: 2000-10 +0.20 [+0.02, +0.37];
+2011-17 -0.11 [-0.40, +0.15]; 2018-20 +0.12 [-0.45, +0.66]. No margin call in any of these runs. Peak margin used is
+6.7% of equity (2000-10), 4.0% (2011-17) and 3.0% (2018-20).
 
-- **Entry, "keep 80%" (the professor's rule).** A signal at close t no longer fills unconditionally at close t+1.
-  We compute the net edge e = s (mu_t - X) - cost, with the centre and band frozen at t. On day t+1, about
-  5 minutes before the close (we use the settlement price as a stand-in), we trade only if e_{t+1} > 0 and
-  e_{t+1} >= 0.8 e_t. Otherwise we skip the trade. This filters out flies that revert overnight before we can get in.
-  Thresholds from 60% to 100% give about the same result.
-- **Exit at theta, not at the opposite band.** We close when X gets back to the centre mu, not at -m. Few trades ever
-  reach -m (about 44%), and the theta exit tested better.
-- **Results** (Sharpe, one lot per fly, the 2000-10 selected flies; no 2018+ data used):
+On 2011-17 both books pass the three pre-registered criteria with room to spare: HAC t 5.24 (MCMC) and 5.62 (MLE);
+at +1 tick per contract per side, Sharpe 1.10 and 1.17 (10.8 and 9.6 bp per trade).
 
-  | rule | train 2000-10 | test 2011-17 |
-  |---|---|---|
-  | MCMC 60%, fill t+1 regardless | 1.13 | 1.45 |
-  | MCMC 60%, keep 60% (best setting on train) | 2.33 | **1.63** |
-  | MLE, keep 80% | 2.05 | 1.90 |
+**Reproducing 2018-20.** The test period is locked. To rerun the registered test, set `flies.run_oos: true`,
+`select.end: "2017-12-31"` and `select.file: data/processed/flies_selected_2017.csv`, then run
+`python -m project.futures.select` and `OOS_CONFIRM=yes python -m project.futures.engine --period oos --method both`.
+That gives the 2018-20 rows above, trade for trade (checked 2026-12-13).
 
-  Train numbers use flies selected on that same period, so quote the test column. The gain from the keep rule is worth
-  about one tick per contract. With 1 extra tick of slippage per contract on both entry and exit, MCMC keep 60% falls
-  to about 0.8 on test (MLE keep 80%: about 0.6). The case for MCMC: it holds up better than MLE as costs rise.
-  Diversification drives much of the Sharpe. A single fly has a median test Sharpe of about 0.2, and P&L across
-  flies is roughly uncorrelated.
-- **Not settled yet:** whether the price 5 minutes before the close really matches settlement (needs intraday data),
-  and opening 2018+ once, on a frozen spec.
+**What the 2018-20 test shows, against the pre-registered criteria** (`report/freeze/expectations.md`; primary = MCMC):
+
+| criterion | MCMC | MLE |
+|---|---|---|
+| 1. Sharpe above the -2 SE bound (-1.33) | pass (0.97) | pass (0.86) |
+| 2. daily HAC t > 2 | pass, barely (2.05) | fail (1.94) |
+| 3. Sharpe > 0 at +1 tick per contract per side | pass (0.51) | pass (0.33) |
+| 4. no margin call under the registered margin rule (10% of gross notional) | **fail: 3 calls** | **fail: 8 calls** |
+| 4b. no margin call under exchange-style margin (added after criterion 4 failed, post hoc) | pass (0) | pass (0) |
+
+- **Criterion 4 failed because the rule was badly specified, not because of large losses.** With a 10% margin on gross
+  notional at a 10x cap, a full book has zero buffer, and the fill did not reserve its entry cost. So any small loss
+  at full size was a call. The cuts were 0.1-1.5% of the book; that run's Sharpe was 0.96 (MCMC) and 0.92 (MLE).
+- After the failure, the fill was changed to reserve its entry cost (in every run) and exchange-style margin was
+  added. Both changes, and the reason, are recorded as a dated addendum in `report/freeze/config_frozen.yaml`.
+  The table above uses the revised rule.
+- **The strategy earns out of sample, but less than on 2011-17, and it is concentrated:** lean hogs (HE) give about
+  70% of the MCMC book's 2018-20 P&L. Three years of a Sharpe-1 strategy is too short to separate it from noise with
+  confidence (± 2 SE is about ± 1.2 Sharpe).
+- **MCMC vs MLE: no significant difference in any period.** The posterior wins in 2000-10 and 2018-20 and loses in
+  2011-17, and each interval covers zero except 2000-10's. What the posterior does reliably is abstain. It takes 12-34%
+  fewer trades, and the trades only the MLE takes earn less than the trades both books take (2000-10: 8.9 vs 17.6 bp
+  per trade; 2011-17: 12.2 vs 16.0 bp; `C_who_traded.csv`).
+- The registered MCMC-vs-MLE equivalence test (TOST at ±3 bp per trade) and the timing analysis are not computed yet.
+- The details, including every deviation, are in `report/research_log/DECISIONS.md`.
 
 ## Pipeline
 

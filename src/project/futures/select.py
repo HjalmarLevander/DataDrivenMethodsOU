@@ -3,7 +3,8 @@
 Statistic: pooled within-year Dickey-Fuller t,  dX_t = a_year + b X_{t-1} + e_t,  t = b / se(b).
 One intercept per contract year makes even random walks look mean reverting, so the p-value is not from a table: the
 fly's own nrep random-walk paths (universe.resampled) go through the same regression, p = normal tail of
-(t - null mean) / null sd.  Default end = 2010-12-31 (the 2000-10 list); end = 2017-12-31 gives the "rule B" list.
+(t - null mean) / null sd.  Candidates: flies with >= 3 contract years ending <= candidates_end (2010-12-31: 189 flies).
+Default end = 2010-12-31 (the 2000-10 list); end = 2017-12-31 rescores the same 189 flies: the "rule B" list.
 """
 import numpy as np
 import pandas as pd
@@ -38,12 +39,14 @@ def score(code, insts, end, nrep):
     return {"t": t, "half_life": np.log(2) / -np.log1p(b) if -1 < b < 0 else np.inf, "p": norm.cdf((t - null.mean()) / null.std())}
 
 
-def _ticker(tk, end, nrep):
+def _ticker(tk, end, cand_end, nrep):
     info, px = U.contracts(tk), U.prices(tk)
     out = []
     for spec in U.flies(tk, U.liquid(info, px)):
         insts = U.instances(spec, info, px)
-        s = score(spec.code, insts, end, nrep) if len(insts) >= 3 else None
+        if sum(g["date"][-1] <= cand_end for g in insts) < 3:
+            continue
+        s = score(spec.code, insts, end, nrep)
         if s:
             out.append(dict(fly=spec.code, ticker=tk, sector=U.SECTOR[tk], **s))
     return out
@@ -53,11 +56,17 @@ def select_flies(cfg, njobs=6):
     """Score every fly of the universe and write the list (column `selected`) to cfg["select"]["file"]."""
     from project.paths import ROOT
     c = cfg["select"]
-    end = pd.Timestamp(c["end"])
-    per_ticker = Parallel(n_jobs=njobs)(delayed(_ticker)(tk, end, c["nrep"]) for tk in U.TICKERS)
+    end, cand_end = pd.Timestamp(c["end"]), np.datetime64(c["candidates_end"])
+    per_ticker = Parallel(n_jobs=njobs)(delayed(_ticker)(tk, end, cand_end, c["nrep"]) for tk in U.TICKERS)
     rows = [r for rs in per_ticker for r in rs]
     sel = pd.DataFrame(rows).assign(selected=lambda x: x.p < c["p_max"])
     path = ROOT / c["file"]
     path.parent.mkdir(parents=True, exist_ok=True)
     sel.to_csv(path, index=False)
     return sel
+
+
+if __name__ == "__main__":       # python -m project.futures.select  (settings: configs/config.yaml, flies.select)
+    from project.paths import config
+    s = select_flies(config()["flies"])
+    print(f"{s.selected.sum()} of {len(s)} flies selected")
