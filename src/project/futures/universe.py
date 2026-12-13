@@ -1,4 +1,5 @@
-"""Futures butterflies from the course's futspread data, bars and expiries <= 2017-12-31 (later data is never read).
+"""Futures butterflies from the course's futspread data, bars and expiries <= 2017-12-31 (later data is read only after
+open_oos(), which needs OOS_CONFIRM=yes; the universe itself -- liquid months, first-notice gaps -- stays fixed on <= 2017).
 
 Markets   futspread's 46 curated series minus the four crack instruments (a margin, not a price) and RTY / LBR (no
           history before 2018).
@@ -9,6 +10,7 @@ Instance  one per front contract year: up to 2 years of history before the front
 Gate      a leg is live when its 20-session median volume >= 20 contracts; an entry needs every leg live and traded on
           the signal day (no stale settlements; the feed's open interest is unreliable, so volume is used).
 """
+import os
 import zlib
 
 import numpy as np
@@ -18,6 +20,15 @@ from futspread.instances import build_instance, instance_legs, load_contracts, l
 from futspread.universe import POINT_VALUE, UNIVERSE, contrcode_for
 
 CUT, SPLIT = pd.Timestamp("2017-12-31"), pd.Timestamp("2010-12-31")
+DATA_END = CUT          # prices are read up to DATA_END; universe decisions (liquid months, first-notice gaps) use <= CUT
+
+
+def open_oos(end):
+    """Extend the price data past CUT for the one out-of-sample run.  Refuses unless OOS_CONFIRM=yes is set."""
+    global DATA_END
+    if os.environ.get("OOS_CONFIRM") != "yes":
+        raise SystemExit("2018+ is the locked out-of-sample period: set OOS_CONFIRM=yes to run it (once, on the frozen spec)")
+    DATA_END = pd.Timestamp(end)
 VOL_MIN, WIN, MIN_SHARE = 20, 20, 0.05
 TICKERS = [t for t in UNIVERSE.ticker if t not in {"ARE", "RBB", "HOB", "GZ", "RTY", "LBR"}]
 SECTOR = dict(zip(UNIVERSE.ticker, UNIVERSE.sector))
@@ -39,7 +50,7 @@ def contracts(tk):
 
 
 def prices(tk):
-    return {int(k): v[(v.date <= CUT) & (v.settlement > 0)] for k, v in load_prices(contrcode_for(tk)).items()}
+    return {int(k): v[(v.date <= DATA_END) & (v.settlement > 0)] for k, v in load_prices(contrcode_for(tk)).items()}
 
 
 def liquid(info, px):
@@ -58,7 +69,7 @@ def instances(spec, info, px):
     out = []
     for yr in sorted(info.contract_year.unique()):
         legs = instance_legs(info, spec, int(yr))
-        if legs is None or pd.Timestamp(legs[0]["ltd"]) > CUT:
+        if legs is None or pd.Timestamp(legs[0]["ltd"]) > DATA_END:
             continue
         d = build_instance(spec, legs, px, lookback_years=2)
         if d is None or d.ltd_gap_days.iloc[0] > 7:
