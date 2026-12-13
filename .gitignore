@@ -8,6 +8,7 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 .env
+.robin/
 *.pkl
 *.parquet
 *.npz
@@ -23,8 +24,8 @@ results/*
 !results/README.md
 !results/replication/
 !results/extension/
-!results/stage2/
-results/stage2/trades.csv
+results/extension/tables/C_trades_*.csv
+results/extension/tables/C_daily_*.csv
 
 # Research history: kept on disk, out of the repo. The record of every result is report/research_log/DECISIONS.md.
 experiments/
@@ -34,8 +35,6 @@ scripts/*
 !scripts/02_build_dataset.py
 !scripts/03_replicate.py
 !scripts/04_extend.py
-!scripts/05_stage2.py
-!scripts/06_mcmc_vs_mle.py
 report/research_log/*
 !report/research_log/DECISIONS.md
 !report/research_log/proposal.pdf

@@ -28,13 +28,18 @@ pip install -e ".[dev]"
 python scripts/03_replicate.py       # or: make replicate
 pytest -q tests/test_bertram.py tests/test_no_lookahead.py
 
-# Stage 2: the extension (about 10 minutes; requirements below)
+# Stage 2: the extension, parts A-C (part C needs futspread; requirements below)
 export PYTHONPATH=/path/to/DataDrivenMethodInFinance   # the folder that contains futspread/
 export FUTSPREAD_ROOT=/path/to/futspread_data          # only if the data is not in ~/futspread_data
-python scripts/05_stage2.py          # or: make stage2; --vote 0.6 changes the MCMC agreement threshold
+python scripts/04_extend.py          # or: make extend; `python scripts/04_extend.py C` runs part C only
+pytest                               # or: make test
+
+# Everything: make all  (= data replicate extend)
+# A new simulation of the butterfly book: edit configs/config.yaml (section flies), then
+python -m project.futures.engine --period test --method both
 ```
 
-**Stage 2 requires access to `futspread`**, the course's futures data package (written by the instructor, not
+**Part C requires access to `futspread`**, the course's futures data package (written by the instructor, not
 included in this repository), and to the WRDS Datastream futures data it reads (`trdstrm`, a WRDS licence is needed).
 Point `PYTHONPATH` at the folder containing `futspread/` and `FUTSPREAD_ROOT` at its data folder, as above. Only data
 up to 2017-12-31 is read.
@@ -118,22 +123,24 @@ These changes have been tested but are not yet in `engine.py`. The table above s
 
 | Stage | Script | What it does | Output |
 |---|---|---|---|
-| data | `scripts/01_get_data.py`, `02_build_dataset.py` | raw futures tables (local copy or WRDS) and the crack spreads used by `04` | `data/` |
+| data | `scripts/01_get_data.py`, `02_build_dataset.py` | raw futures tables (local copy or WRDS) and the crack spreads used by part B | `data/` |
 | 1 | `scripts/03_replicate.py` | reproduces Bertram (2010) on simulated OU paths: cycle time, convergence, optimal band, variance, Sharpe band | `results/replication/` |
-| 1b | `scripts/04_extend.py` | first version of the extension on crack spreads (estimated parameters, MCMC vs MLE vs z = 2) | `results/extension/` |
-| 2 | `scripts/05_stage2.py` | the extension on futures butterflies: selection, MCMC vs MLE, $1M book | `results/stage2/` |
+| 2 | `scripts/04_extend.py` | A: simulated OU, MCMC vs MLE vs z = 2. B: crack spreads 2010-17. C: futures butterflies, fly selection and the $1M MCMC and MLE books on 2000-10 and 2011-17 | `results/extension/` |
 
 ## Where things are
 
 | Path | What |
 |---|---|
+| `configs/config.yaml` | every parameter and the seed; section `flies:` holds the butterfly book (periods, rule, sizing, costs, margin) |
 | `src/project/models.py` | Bertram's formulas (m*, cycle time), OU simulation, MLE |
-| `src/project/futures/` | stage 2: `universe.py` (markets, flies, liquidity gate), `select.py` (AR(1) filter), `mcmc.py` (posterior sampler), `engine.py` (daily rule) |
-| `src/project/` (other files) | stage 1 and 1b logic: data, features, evaluation, plotting |
-| `src/ouspread/` | research package; stage 2 uses its posterior density (`models/mcmc/metropolis.py`) |
+| `src/project/replication.py` | the replication checks behind tables T1-T6 |
+| `src/project/extension.py` | parts A and B: policies, simulated OU, crack spreads |
+| `src/project/futures/` | part C: `universe.py` (markets, flies, liquidity gate, data loading), `select.py` (AR(1) filter -> `data/processed/flies_selected.csv`), `mcmc.py` (posterior sampler), `engine.py` (daily $ book, margin), `study.py` (the part C runs) |
+| `src/project/evaluation.py` | backtest for parts A-B; Sharpe, HAC t, paired bootstrap, risk report |
+| `src/project/` (other files) | data, features, plotting, paths |
 | `scripts/` | thin entry points, run in order |
-| `tests/` | formula checks and look-ahead guards |
+| `tests/` | formula checks, MCMC recovery, margin, and look-ahead guards for both engines |
 | `report/replication_walkthrough.md` | the stage 1 write-up |
 | `report/research_log/proposal.pdf` | the submitted proposal |
 | `report/research_log/DECISIONS.md` | dated log of every pre-registration, deviation and result |
-| `configs/config.yaml` | stage 1 parameters and seed |
+| `report/freeze/` | the frozen specification for 2011-17 and 2018-20, written before those runs |

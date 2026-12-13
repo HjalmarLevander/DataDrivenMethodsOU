@@ -3,15 +3,16 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from . import models as M  # noqa: E402
-from . import paths  # noqa: E402
+from . import models as M
+from . import paths
 
 cfg = paths.config()
 R = cfg["replication"]
 S, DT, N, SEED = R["s"], R["dt"], R["n_cycles"], cfg["seed"]
 K20 = np.log(2) / 20
+ETA20 = np.sqrt(2 * np.log(2) / 20)   # unit stationary sd at half-life 20
 ALPHA, ETA = 180.9670, 0.1538            # Bertram's example parameters
 
 
@@ -128,7 +129,7 @@ def figure_bertram_4_and_5(c=0.001):
     save(fig, paths.REPL_F / "B5_sharpe_vs_riskfree.png")
 
 
-def figure_returns(alpha=np.log(2) / 20, eta=np.sqrt(2 * np.log(2) / 20), c=0.1, n=4_000, dt=DT):
+def figure_returns(alpha=K20, eta=ETA20, c=0.1, n=4_000, dt=DT):
     """F9: E[Return] and V[Return] per unit time against the band m (a = -m): Bertram's formulas (lines) and
     simulated trades (dots, +- 2 standard errors), computed as in check_returns in scripts/03_replicate.py."""
     grid = np.linspace(0.1, 1.6, 120)
@@ -233,3 +234,38 @@ def figure_theory_vs_simulation(T1, T1b, sims):
     save(fig, paths.REPL_F / "F6_theory_vs_simulation.png")
 
 
+
+
+def extension_a(A, chats, path):
+    fig, ax = axes(len(chats))
+    for k, chat in enumerate(chats):
+        A.xs(chat, level="chat").total.unstack("policy").plot(ax=ax[k], marker="o")
+        ax[k].set(title=f"c / (sqrt2 s) = {chat}", xlabel="half-life", ylabel="P&L per 1000 sessions (s)")
+    save(fig, path)
+
+
+def extension_b(dg, dd, path):
+    fig, ax = axes(2, w=7)
+    for a, (name, d) in zip(ax, (("gasoline crack", dg), ("distillate crack", dd))):
+        d.cumsum().plot(ax=a)
+        a.axhline(0, color="k", lw=0.6)
+        a.set(title=f"{name}, 2010-2017, net of $0.05/bbl", ylabel="cumulative P&L, $/bbl per bundle")
+    save(fig, path)
+
+
+def extension_c(books, split, path):
+    """Equity of the MCMC and MLE books, train then test.  books: {(period, method): daily log}."""
+    fig, ax = plt.subplots(2, 1, figsize=(9, 6), sharex=True, height_ratios=(2, 1))
+    for m, col in (("mcmc", "#2a78d6"), ("mle", "#eb6834")):
+        L = [books[(p, m)] for p in ("train", "test") if (p, m) in books]
+        for k, d in enumerate(L):
+            eq = d.equity / 1e6
+            ax[0].plot(eq.index, eq, color=col, lw=1.3, label=m.upper() if k == 0 else None)
+            ax[1].plot(d.index, d.gross / d.equity, color=col, lw=0.8)
+    for a in ax:
+        a.axvline(split, color="#52514e", lw=0.8, ls="--")
+        a.grid(alpha=0.3)
+    ax[0].set(ylabel="equity, $M (each period starts at $1M)")
+    ax[1].set(ylabel="gross / equity")
+    ax[0].legend(frameon=False)
+    save(fig, path)

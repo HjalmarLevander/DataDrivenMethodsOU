@@ -1,4 +1,4 @@
-"""Backtest engine and performance statistics."""
+"""Backtest engine (crack spreads, parts A-B) and performance statistics (all parts)."""
 import numpy as np
 
 
@@ -21,7 +21,7 @@ def backtest(x, fits, c, hold=20, stop=4.0, start=0):
             dev = x[i] - centre
             side = -np.sign(dev)
             if band <= abs(dev) < stop * scale and (gate is None or gate(x[i], side)):
-                pos = dict(q=side, centre=centre, target=target, scale=scale, fill=i + 1)
+                pos = {"q": side, "centre": centre, "target": target, "scale": scale, "fill": i + 1}
                 pnl[i + 1] -= c / 2
         else:
             pnl[i + 1] += pos["q"] * (x[i + 1] - x[i])
@@ -40,9 +40,86 @@ def stats(pnl, trades):
     """Annualised Sharpe and Sortino of daily P&L (flat days included), max drawdown, trade stats."""
     equity = np.cumsum(pnl)
     downside = np.sqrt(np.mean(np.minimum(pnl, 0) ** 2))
-    return dict(total=pnl.sum(),
-                sharpe=np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
-                sortino=np.sqrt(252) * pnl.mean() / downside,
-                max_dd=np.max(np.maximum.accumulate(equity) - equity),
-                trades=len(trades),
-                mean_net=trades.mean() if len(trades) else np.nan)
+    return {"total": pnl.sum(),
+                "sharpe": np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
+                "sortino": np.sqrt(252) * pnl.mean() / downside,
+                "max_dd": np.max(np.maximum.accumulate(equity) - equity),
+                "trades": len(trades),
+                "mean_net": trades.mean() if len(trades) else np.nan}
+
+
+# ---------------------------------------------------------------- the butterfly book (futures/engine.py)
+def sharpe(r):
+    return r.mean() / r.std() * np.sqrt(252)
+
+
+def _hac(x, lags=21):
+    """t of the mean of x with Newey-West (Bartlett) standard errors."""
+    x = np.asarray(x, float)
+    e = x - x.mean()
+    n = len(x)
+    v = e @ e / n + 2 * sum((1 - k / (lags + 1)) * (e[k:] @ e[:-k]) / n for k in range(1, lags + 1))
+    return float(x.mean() / np.sqrt(v / n))
+
+
+def paired_sharpe(x, y, block=21, n=2000, seed=0):
+    """Sharpe(x) - Sharpe(y) on common days, with a 90% interval from resampling 21-day blocks of both together."""
+    i = x.index.intersection(y.index)
+    X = np.c_[x.reindex(i), y.reindex(i)]
+    st = np.random.default_rng(seed).integers(0, len(X) - block, (n, len(X) // block))
+    sr = lambda a: a.mean(0) / a.std(0) * np.sqrt(252)
+    bs = np.array([np.subtract(*sr(X[j])) for j in (st[:, :, None] + np.arange(block)).reshape(n, -1)])
+    return float(np.subtract(*sr(X))), float(np.quantile(bs, .05)), float(np.quantile(bs, .95))
+
+
+def book_summary(L, T, r, calls=()):
+    """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, HAC t."""
+    eq = L.equity
+    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": r.mean() * 252, "max_dd": -(eq / eq.cummax() - 1).min(),
+                "avg_gross": (L.gross / eq).mean(), "peak_gross": (L.gross / eq).max(), "peak_margin": (L.maint / eq).max(),
+                "calls": len(calls), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
+                "win": (T.pnl > 0).mean() if len(T) else np.nan}
+
+
+def risk_report(L, T, calls=(), model="none"):
+    """Drawdown, worst day, worst single trade, margin use, and the leverage at which this path would have failed.
+    Return per $ of notional r_t = P&L_t / max(gross_(t-1), gross_t) is leverage-free; d* = its worst drawdown (summed).
+    At a constant leverage L equity falls ~ L d*: wiped out at L = 1/d*, margin-called (maintenance m) at 1/(d* + m)."""
+    import pandas as pd
+    eq, lev = L.equity, L.gross / L.equity
+    r = eq.pct_change().fillna(eq.iloc[0] / 1e6 - 1)
+    dd = eq / eq.cummax() - 1
+    trough = dd.idxmin()
+    peak = eq[:trough].idxmax()
+    rec = eq[trough:][eq[trough:] >= eq[peak]]
+    print(f"max drawdown   {-dd.min():6.1%}   peak {peak:%Y-%m-%d} -> trough {trough:%Y-%m-%d} -> "
+          + (f"recovered {rec.index[0]:%Y-%m-%d}" if len(rec) else "not recovered"))
+    print(f"worst day      {r.min():+6.2%}   {r.idxmin():%Y-%m-%d}")
+    print(f"peak leverage  {lev.max():6.1f}x  {lev.idxmax():%Y-%m-%d}  (average {lev.mean():.1f}x)")
+    g0 = np.maximum(L.gross.shift().fillna(0), L.gross)                 # a day that opens from flat: today's notional
+    rn = (L.pnl / g0).where(g0 > 0, 0.0)
+    u = rn.cumsum()
+    dstar = -(u - u.cummax()).min()
+    print(f"per $ notional worst drawdown d* = {dstar:.2%} (trough {(u - u.cummax()).idxmin():%Y-%m-%d}), worst day {rn.min():+.2%}")
+    print("breaking leverage (gross / equity) on this path:   " + "   ".join(
+        f"{'wiped out' if m == 0 else f'margin {m:.0%}'}: {1 / (dstar + m):.0f}x" for m in (0, .02, .05, .10)))
+    if len(T):
+        print("worst single trades (deepest open loss, % of equity):" + "".join(
+            f"\n               {x.fly:22s} {x.worst:+6.2%}  {pd.Timestamp(x.worst_day):%Y-%m-%d}  closed {x.pnl:+10,.0f} ({x.why})"
+            for x in T.nsmallest(3, "worst").itertuples()))
+    if model != "none":
+        m = L.maint / L.equity
+        print(f"margin ({model}): used peak {m.max():.2%} of equity ({m.idxmax():%Y-%m-%d}), average {m.mean():.2%}, "
+              f"days above 50% / 80%: {(m > .5).sum()} / {(m > .8).sum()}")
+        print(f"margin calls   {len(calls)}" + "".join(f"\n               {pd.Timestamp(d):%Y-%m-%d}  cut {c:.1%}" for d, _, c in calls[:10]))
+
+
+def significance(r, T):
+    """Book: plain and HAC t of the mean daily return; trades: t of the mean P&L per trade (bp) and the win rate."""
+    print(f"t-stats        daily mean return: t {r.mean() / r.std() * np.sqrt(len(r)):.2f} plain, {_hac(r.to_numpy()):.2f} HAC(21)", end="")
+    if len(T):
+        b, w = T.bp.dropna(), (T.pnl > 0).mean()
+        print(f" | per trade {b.mean():.1f} bp, t {b.mean() / b.std() * np.sqrt(len(b)):.2f}, win {w:.0%} "
+              f"(z {(w - .5) / np.sqrt(.25 / len(T)):.1f} vs 50%)")
+    else:
+        print()

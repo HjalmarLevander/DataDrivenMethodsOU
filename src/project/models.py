@@ -38,7 +38,7 @@ def _ou_euler_daily(n, alpha, eta, x0, dt, seed):
     by an Euler step X += -alpha X dt + eta dW. The increments are drawn on the fly (a stored path at dt = 1e-4 would not fit
     in memory)."""
     np.random.seed(seed)
-    steps = int(round(1.0 / dt))
+    steps = round(1.0 / dt)
     keep, kick = 1.0 - alpha * dt, eta * np.sqrt(dt)
     x = np.empty(n)
     x[0] = x0
@@ -81,7 +81,7 @@ def strategy_pnl(alpha, eta, a, m, c, dt, n_days, seed):
     Wiener increments and Euler steps of size dt; trades happen when a band is touched; cost c/2 at each fill.
     Returns the end-of-session price, the cumulative P&L marked to market, and the sessions of each buy and sell."""
     np.random.seed(seed)
-    steps = int(round(1.0 / dt))
+    steps = round(1.0 / dt)
     keep, kick = 1.0 - alpha * dt, eta * np.sqrt(dt)
     x, holding, entry, realised = a, False, 0.0, 0.0
     price, pnl = np.empty(n_days), np.empty(n_days)
@@ -259,8 +259,8 @@ def bertram_signal(x, s, c, kappa=None, mu=0.0):
     s = float(s)
     m = float(m_star(s, c))
     d = float(x) - float(mu)
-    out = dict(m_star=m, deviation=d, z=d / s, excess=abs(d) - m, cycle_profit=2 * m - c,
-               action="LONG" if d <= -m else "SHORT" if d >= m else "FLAT")
+    out = {"m_star": m, "deviation": d, "z": d / s, "excess": abs(d) - m, "cycle_profit": 2 * m - c,
+               "action": "LONG" if d <= -m else "SHORT" if d >= m else "FLAT"}
     if kappa:
         out.update(half_life=float(np.log(2) / kappa),
                    expected_cycle_time=float(expected_cycle_time(m, kappa, s)),

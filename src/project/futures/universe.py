@@ -1,5 +1,6 @@
-"""Futures butterflies from the course's futspread data, bars and expiries <= 2017-12-31 (later data is read only after
-open_oos(), which needs OOS_CONFIRM=yes; the universe itself -- liquid months, first-notice gaps -- stays fixed on <= 2017).
+"""Futures butterflies from the course's futspread data, bars and expiries <= 2017-12-31.  Later data is read only by
+load("oos"), which needs flies.run_oos: true in the config AND OOS_CONFIRM=yes; the universe itself (liquid months,
+first-notice gaps) stays fixed on <= 2017.
 
 Markets   futspread's 46 curated series minus the four crack instruments (a margin, not a price) and RTY / LBR (no
           history before 2018).
@@ -23,12 +24,14 @@ CUT, SPLIT = pd.Timestamp("2017-12-31"), pd.Timestamp("2010-12-31")
 DATA_END = CUT          # prices are read up to DATA_END; universe decisions (liquid months, first-notice gaps) use <= CUT
 
 
-def open_oos(end):
-    """Extend the price data past CUT for the one out-of-sample run.  Refuses unless OOS_CONFIRM=yes is set."""
+def open_oos(end, run_oos):
+    """Extend the price data past CUT for the one out-of-sample run.  Refuses unless run_oos and OOS_CONFIRM=yes."""
     global DATA_END
-    if os.environ.get("OOS_CONFIRM") != "yes":
-        raise SystemExit("2018+ is the locked out-of-sample period: set OOS_CONFIRM=yes to run it (once, on the frozen spec)")
+    if not run_oos or os.environ.get("OOS_CONFIRM") != "yes":
+        raise SystemExit("2018+ is the locked out-of-sample period: needs flies.run_oos: true and OOS_CONFIRM=yes")
     DATA_END = pd.Timestamp(end)
+
+
 VOL_MIN, WIN, MIN_SHARE = 20, 20, 0.05
 TICKERS = [t for t in UNIVERSE.ticker if t not in {"ARE", "RBB", "HOB", "GZ", "RTY", "LBR"}]
 SECTOR = dict(zip(UNIVERSE.ticker, UNIVERSE.sector))
@@ -84,7 +87,7 @@ def instances(spec, info, px):
         if len(d) < 60:
             continue
         s1, s2, s3 = (d[f"l{i}_settlement"].to_numpy(float) for i in (1, 2, 3))
-        out.append(dict(year=int(yr), date=d.date.to_numpy(), y1=s1 + s3, y2=2 * s2, dte=d.td_to_ltd.to_numpy(), ok=ok))
+        out.append({"year": int(yr), "date": d.date.to_numpy(), "y1": s1 + s3, "y2": 2 * s2, "dte": d.td_to_ltd.to_numpy(), "ok": ok})
     return out
 
 
@@ -96,13 +99,60 @@ def resampled(g, rng):
     return dict(g, y1=walk(g["y1"]), y2=walk(g["y2"]))
 
 
-def all_flies():
-    """{code: (ticker, instances)} for every fly in the universe."""
-    out = {}
-    for tk in TICKERS:
-        info, px = contracts(tk), prices(tk)
+# ---------------------------------------------------------------- engine input: one dict per fly-year, prior from earlier years
+def load(period, cfg, markets=None):
+    """Fly-years of the selected flies (cfg["select"]["file"]) whose front leg expires in `period`, each with its prior
+    sums from the earlier contract years (scaled to posterior.prior_n sessions), leg volumes and margin scanning range."""
+    from project.paths import ROOT
+
+    from .mcmc import vsums
+    lo, hi = cfg["periods"][period]
+    if period == "oos":
+        open_oos(hi, cfg["run_oos"])
+    first, last = {"train": (None, SPLIT), "test": (SPLIT, CUT), "oos": (CUT, DATA_END)}[period]
+    first, last = (None if d is None else np.datetime64(d) for d in (first, last))
+    sel = pd.read_csv(ROOT / cfg["select"]["file"]).query("selected")
+    out = []
+    for tk, q in sel.groupby("ticker"):
+        if markets and tk not in markets:
+            continue
+        info, px, pv = contracts(tk), prices(tk), POINT_VALUE[tk]
         for spec in flies(tk, liquid(info, px)):
-            insts = instances(spec, info, px)
-            if len(insts) >= 3:
-                out[spec.code] = (tk, insts)
-    return out
+            if spec.code not in set(q.fly):
+                continue
+            allin = instances(spec, info, px)
+            seed_ = int(np.random.default_rng(seed(spec.code, 0, 3)).integers(2 ** 63))
+            for g in allin:
+                earlier = [e for e in allin if e["date"][-1] < g["date"][0]]
+                end = g["date"][-1]                                    # a fly-year belongs to the period it expires in
+                if not earlier or (first is not None and end <= first) or end > last:
+                    continue
+                parts = [vsums(e["y1"] - e["y2"]) for e in earlier]
+                W, N, L = (sum(p[i] for p in parts) for i in range(3))
+                f = min(1.0, cfg["posterior"]["prior_n"] / N)
+                out.append(dict(g, fly=spec.code, tk=tk, pv=pv, prior=(W * f, N * f, L * f), seed=seed_,
+                                vol=_legs_volume(spec, info, px, g), scan=_scan(earlier, g, **cfg["margin"]["scan"])))
+    last_day = max(g["date"][-1] for g in out)
+    assert period == "oos" or last_day <= np.datetime64("2017-12-31"), f"data after 2017 was loaded ({last_day})"
+    return out, np.datetime64(lo), np.datetime64(hi)
+
+
+def _legs_volume(spec, info, px, g):
+    """20-session median volume of each leg (causal), on the fly-year's dates."""
+    d = build_instance(spec, instance_legs(info, spec, g["year"]), px, lookback_years=2)
+    d = d[d.td_to_ltd <= -2]
+    v = d[[f"l{i}_volume" for i in (1, 2, 3)]].astype(float).fillna(0).rolling(WIN).median()
+    v.index = pd.DatetimeIndex(d.date)
+    return v.reindex(pd.DatetimeIndex(g["date"])).to_numpy()
+
+
+def _scan(earlier, g, h, q, win):
+    """SPAN-like scanning range of the fly (price units, per lot), causal: the q-quantile of |X_t - X_(t-h)| over the
+    last `win` h-session moves known at each close, continuing from the two previous contract years."""
+    def mv(e):
+        x = e["y1"] - e["y2"]
+        return np.abs(x[h:] - x[:-h])
+    prev = [mv(e) for e in sorted(earlier, key=lambda e: e["date"][-1])[-2:]]
+    cur = np.r_[np.full(h, np.nan), mv(g)]
+    s = pd.Series(np.r_[np.concatenate(prev) if prev else [], cur]).rolling(win, min_periods=50).quantile(q)
+    return s.to_numpy()[-len(cur):]
