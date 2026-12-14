@@ -25,3 +25,44 @@ data:
   dev: ["2010-01-01", "2017-12-31"]
   val: ["2018-01-01", "2020-12-31"]
   test: ["2021-01-01", "2025-12-31"]
+# --- futures butterflies (part C of 04_extend.py; src/project/futures/)
+flies:
+  periods:                        # a fly-year belongs to the period its front leg expires in
+    train: ["1999-12-31", "2010-12-31"]
+    test: ["2010-12-31", "2017-12-31"]
+    oos: ["2017-12-31", "2020-12-31"]
+  run_oos: false                  # 2018+ is locked; also needs OOS_CONFIRM=yes
+  select:                         # AR(1) pre-filter (futures/select.py)
+    end: "2010-12-31"             # contract years scored: expiring <= end (2017-12-31 = the "rule B" list, used for 2018-20)
+    candidates_end: "2010-12-31"  # candidate flies: >= 3 contract years expiring <= this date (189 flies)
+    p_max: 0.001
+    nrep: 200                     # random-walk paths per fly for the p-value
+    file: data/processed/flies_selected.csv
+  posterior:
+    draws: 500                    # MH chains kept through the contract year = posterior draws per decision
+    prior_n: 250                  # earlier contract years count as this many sessions
+    start: 20                     # first decision: this many sessions into the fly-year
+    last: -41                     # no decision when the next session is closer than 41 sessions to expiry
+  rule:
+    vote: 0.5                     # MCMC: share of draws beyond Bertram's band
+    k: 1.0                        # MLE: |X - mu| >= k x band
+    keep: 0.8                     # fill only if >= 80% of the signal-day edge is still there
+    delta: 0.5                    # slippage allowance in the band (ticks per contract per side)
+    cap: null                     # max sessions in a trade (null = none)
+  book:
+    capital: 1000000
+    lev: 10.0                     # max gross notional of all legs / equity
+    W: 0.05                       # target notional per trade, share of the max book
+    part: 0.10                    # <= 10% of the thinnest leg's 20-session median volume
+    lots: nearest                 # nearest | fractional
+  cost:
+    per_side: 0.00025             # 2.5 bp of each leg's notional per side
+    slip_ticks: 0.0               # extra slippage charged (ticks per contract per side)
+    tick: {CL: 10, NG: 10, HO: 4.2, RB: 4.2, GC: 10, SI: 25, HG: 12.5, ZC: 12.5, ZW: 12.5, ZS: 12.5, ZL: 6, ZM: 10,
+           ZO: 12.5, KE: 12.5, SB: 11.2, KC: 18.75, CC: 10, CT: 5, OJ: 7.5, LE: 10, HE: 10, GF: 12.5, BRN: 10, G: 25,
+           DC: 20, 6C: 5.0}       # $ per tick per contract
+  margin:
+    model: span                   # none | gross_pct | span
+    gross_pct: {rate: 0.10, init_mult: 1.0}     # maintenance = rate x gross notional
+    span: {mult: 1.0, init_mult: 1.1}           # maintenance per lot = mult x point value x scanning range
+    scan: {q: 0.99, h: 2, win: 250}             # scanning range: q-quantile of |X_t - X_(t-h)|, trailing win moves

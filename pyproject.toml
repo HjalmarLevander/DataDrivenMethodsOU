@@ -5,18 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "project"
 version = "0.1.0"
-description = "Bertram (2010) replication and an MCMC extension for crack-spread trading thresholds"
+description = "Bertram (2010) replication and an MCMC extension on crack spreads and futures butterflies"
 requires-python = ">=3.10"
 dependencies = ["numpy", "pandas>=2.0", "scipy", "numba", "matplotlib", "pyyaml", "pyarrow", "joblib", "wrds"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "jupyter"]
 
-[project.scripts]
-ouspread = "ouspread.cli:main"
-
 [tool.setuptools.packages.find]
-where = ["src"]          # project (the deliverable) and ouspread (research code used by notebooks/)
+where = ["src"]
 
 [tool.ruff]
 line-length = 100

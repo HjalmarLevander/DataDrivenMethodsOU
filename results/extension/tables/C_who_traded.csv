@@ -1,0 +1,9 @@
+book,group,trades,win_rate,usd_per_trade,bp_per_trade,period
+MCMC,MCMC only,68,0.853,1010.186,16.597,train
+MCMC,shared,737,0.862,1007.783,19.1,train
+MLE,MLE only,176,0.801,462.528,8.919,train
+MLE,shared,741,0.856,860.708,17.649,train
+MCMC,MCMC only,37,0.811,594.54,10.579,test
+MCMC,shared,351,0.855,900.474,17.226,test
+MLE,MLE only,120,0.808,530.594,12.238,test
+MLE,shared,352,0.849,850.61,15.963,test

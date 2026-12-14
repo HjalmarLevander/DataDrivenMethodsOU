@@ -1,13 +1,9 @@
 """Leakage guard: change the data AFTER a cut-off and nothing decided before it may change (fits, entries, exits, P&L)."""
-import importlib.util
-
 import numpy as np
 
 from project import evaluation as E
+from project import extension as ext
 from project import models as M
-from project.paths import ROOT
-
-spec = importlib.util.spec_from_file_location("extend", ROOT / "scripts" / "04_extend.py"); ext = importlib.util.module_from_spec(spec); spec.loader.exec_module(ext)
 
 
 def fits(x):
@@ -29,5 +25,5 @@ def test_future_perturbation_changes_nothing_before_the_cut():
 
 def test_fills_are_next_session():
     x = np.r_[np.zeros(260), -5.0, -5.0, 0.0, 0.0, 0.0]                        # signal at 260; P&L must start only from the fill at 261
-    pnl, tr, _ = E.backtest(x, {259: (0.0, 1.0, 10.0, 1.0, None)}, 0.0)
+    pnl, _tr, _ = E.backtest(x, {259: (0.0, 1.0, 10.0, 1.0, None)}, 0.0)
     assert pnl[:262].sum() == 0 and pnl[262] == 5.0

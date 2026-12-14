@@ -25,7 +25,7 @@ def test_cycle_time_formula_matches_fine_simulation():
 def test_mle_and_posterior_recover_ou():
     rng = np.random.default_rng(0); x = M.simulate_ou(5000, np.log(2) / 10, 2.0, rng, mu=5.0)
     k, s, mu = M.ou_mle(x); assert abs(np.log(2) / k - 10) < 2 and abs(s - 2) < 0.2 and abs(mu - 5) < 0.3
-    kd, sd, md = M.posterior_draws(x[:500], 400, rng); assert np.quantile(md, 0.02) < 5 < np.quantile(md, 0.98)
+    _kd, _sd, md = M.posterior_draws(x[:500], 400, rng); assert np.quantile(md, 0.02) < 5 < np.quantile(md, 0.98)
 
 
 def test_bertram_variance_matches_simulation():
