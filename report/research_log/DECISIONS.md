@@ -1651,3 +1651,53 @@ The result is written here before step 4, whatever it shows.
 the frozen 40x run (431 trades, $1,544,159). Compared with fixed on 2018-20, 2021-25 and 2018-25 separately. No reruns
 with changes after seeing step 4; a bug stops the work, is documented here, and goes to Hjalmar.
 
+
+## 2026-12-15 (later) — RESULT, step 3 of the annual re-selection: validation on 2006-17 (written before step 4)
+**Before any result: one bug, fixed.** The first step-3 attempt stopped with `KeyError: 'ES'` before producing any
+number: annual lists can select markets that no fixed list ever held, and 14 universe markets (6E, 6J, 6S, ES, NQ, PL,
+PA, ZR, ZT, ZF, ZN, ZB, UB, LBS) had no tick size in `cost.tick`. Added each one's current exchange minimum tick, and a
+test that every universe market has one. No fixed-mode result changes (no fixed list holds these markets).
+
+**Tests (all pass before the runs).** (1) Altering prices, volume and open interest after Dec 31 of Y-1 leaves the 2008
+and 2019 lists unchanged; altering them before the cut changes the list (positive control). (2) Fixed mode with the
+new code reproduces the frozen 2018-25 run at 40x with stop 2: 431 trades, every daily row identical, Sharpe 0.64,
+$1,544,159. Check of the strict rule: for every fly scored in both, the annual 2011 and 2018 lists give the same t and
+p (within 5e-7) and the same in/out decision as the frozen lists (180 and 185 flies). They differ only in which flies
+exist under the strict universe: 2011 drops HE[J][M0][N0], HG[K][N0][U0], ZC[N][U0][Z0] and adds HG[K][M0][N0],
+HG[V][X0][Z0]; 2018 drops ZC[N][U0][Z0] and adds 6C[U][Z0][H0], ES[M][U0][Z0].
+
+**Result, trading 2006-17, lev 10** (`results/extension/tables/E_validation_2006-17.csv`, `E_lists_2006-17.csv`):
+
+| list | tick | book | trades / yr | Sharpe | HAC t | return / yr | max DD |
+|---|---|---|---|---|---|---|---|
+| fixed | +0 | MCMC | 66.6 | 2.20 | 9.07 | 5.3% | 2.1% |
+| fixed | +0 | MLE | 79.1 | 1.98 | 8.37 | 5.0% | 2.3% |
+| annual | +0 | MCMC | 59.1 | 1.62 | 5.96 | 4.2% | 6.4% |
+| annual | +0 | MLE | 75.3 | 1.51 | 5.65 | 4.0% | 6.4% |
+| fixed | +1 | MCMC | 66.6 | 1.45 | 6.05 | 3.6% | 2.7% |
+| fixed | +1 | MLE | 78.3 | 1.15 | 5.08 | 2.9% | 2.9% |
+| annual | +1 | MCMC | 58.9 | 1.01 | 3.85 | 2.7% | 7.0% |
+| annual | +1 | MLE | 75.2 | 0.79 | 3.06 | 2.2% | 7.0% |
+
+Lists: fixed 100 flies throughout. Annual: 69 flies in 2006 growing to 104 in 2017, average 93.8; turnover
+(added + dropped) / 2 / size averages 7.4% a year (15.6% in 2008, 1.4% in 2017).
+
+**Split by sub-period** (means of the calendar-year values in each run's per-year table; the step-3 script kept
+summaries only, so these are not Sharpes on the pooled daily returns):
+
+| book, tick | list | 2006-10 return | 2006-10 Sharpe | 2011-17 return | 2011-17 Sharpe |
+|---|---|---|---|---|---|
+| MCMC +0 | fixed | 7.4% | 2.89 | 4.0% | 1.85 |
+| MCMC +0 | annual | 5.2% | 1.94 | 3.6% | 1.72 |
+| MLE +0 | fixed | 6.3% | 2.35 | 4.2% | 1.81 |
+| MLE +0 | annual | 4.7% | 1.59 | 3.6% | 1.68 |
+| MCMC +1 | fixed | 5.0% | 1.97 | 2.7% | 1.18 |
+| MCMC +1 | annual | 3.2% | 1.21 | 2.3% | 1.09 |
+| MLE +1 | fixed | 3.5% | 1.27 | 2.6% | 1.09 |
+| MLE +1 | annual | 2.4% | 0.84 | 2.0% | 0.87 |
+
+**Reading.** Annual re-selection did worse than the fixed list in the validation sample, at both costs and for both
+books. Most of the gap is 2006-10, where the fixed list is in sample (it was chosen on 2000-10). But annual is also
+behind in 2011-17, where neither list has seen the data: MCMC trails in 5 of 7 years (by 0.4 points of return a year
+on average), MLE in 4 of 7. So the validation sample gives no support to "the list goes stale": a list chosen once on
+2000-10 traded 2011-17 at least as well as a list refreshed every January. Step 4 runs once as registered.
