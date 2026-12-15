@@ -49,3 +49,5 @@ def test_return_mean_is_the_rate_for_symmetric_bands():
     alpha, eta, c = 0.03, 0.2, 0.05
     s = eta / np.sqrt(2 * alpha)
     assert np.isclose(M.return_mean(-0.4, 0.4, c, alpha, eta), M.rate(0.4, alpha, s, c))
+    for m in (0.1, 0.4, 1.0):        # the paper's E[T] (eq. 9, asymmetric form) = the symmetric form used everywhere else
+        assert np.isclose(M.trade_length_mean(-m, m, alpha, eta), M.expected_cycle_time(m, alpha, s), rtol=1e-12)

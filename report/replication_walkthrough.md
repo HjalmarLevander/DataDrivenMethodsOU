@@ -123,6 +123,13 @@ unusual, not a contradiction of eq. (10). Three reruns at other seeds confirm it
 same formula value of 196.9, all comfortably inside their own corrected error bars. We report the simulation as run
 (4000 trades, the original seed) rather than a cherry-picked rerun, with the corrected error bars throughout.
 
+To settle it, Table T3b reruns that one cell with 25 times the trades: 25 independent batches of 4000, each with its
+own seed, 100,000 trades in all. The pooled standard deviation is **196.3 ± 0.7** sessions against the formula's
+196.9, a gap of 0.3%, under one standard error (the error bar is the spread of the 25 batch estimates divided by
+$\sqrt{25}$, which needs no distributional assumption). The 25 batches alone range from 185.7 to 201.6, so the
+original 207.1 is an unlucky draw from one seed, about 3 batch standard errors high, and eq. (10) holds at wide bands
+too.
+
 # Return per unit time
 
 Once we have the trade length, the return is pretty straightforward. Every trade makes the move from entry to exit minus

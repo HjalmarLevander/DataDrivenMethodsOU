@@ -1,5 +1,6 @@
 """Backtest engine (crack spreads, parts A-B) and performance statistics (all parts)."""
 import numpy as np
+import pandas as pd
 
 
 def backtest(x, fits, c, hold=20, stop=4.0, start=0):
@@ -53,6 +54,11 @@ def sharpe(r):
     return r.mean() / r.std() * np.sqrt(252)
 
 
+def t_stat(r):
+    """Plain t of the mean daily return: mean / (sd / sqrt(n)), i.e. Sharpe x sqrt(years)."""
+    return float(r.mean() / r.std() * np.sqrt(len(r)))
+
+
 def _hac(x, lags=21):
     """t of the mean of x with Newey-West (Bartlett) standard errors."""
     x = np.asarray(x, float)
@@ -73,12 +79,32 @@ def paired_sharpe(x, y, block=21, n=2000, seed=0):
 
 
 def book_summary(L, T, r, calls=()):
-    """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, HAC t."""
+    """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, plain and HAC t."""
     eq = L.equity
-    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": r.mean() * 252, "max_dd": -(eq / eq.cummax() - 1).min(),
+    start = eq.iloc[0] / (1 + r.iloc[0])                          # equity at the close before the first day
+    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": r.mean() * 252,
+            "max_dd": -(eq / np.maximum(eq.cummax(), start) - 1).min(),
                 "avg_gross": (L.gross / eq).mean(), "peak_gross": (L.gross / eq).max(), "peak_margin": (L.maint / eq).max(),
-                "calls": len(calls), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
+                "calls": len(calls), "t": t_stat(r), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
                 "win": (T.pnl > 0).mean() if len(T) else np.nan}
+
+
+def yearly(L, T, r):
+    """One row per calendar year, plus "all": trades (by exit), return, Sharpe, Sortino, max drawdown, Calmar, t, HAC t, win.
+    Sortino: mean / root-mean-square of the negative daily returns.  Calmar: return per year / max drawdown."""
+    def row(rr, eq, t):
+        n = len(rr) / 252
+        ret = (1 + rr).prod() ** (1 / n) - 1 if n >= 1 else (1 + rr).prod() - 1
+        start = eq.iloc[0] / (1 + rr.iloc[0])                 # equity at the close before the first day
+        dd = -(eq / np.maximum(eq.cummax(), start) - 1).min()
+        down = np.sqrt(np.mean(np.minimum(rr, 0) ** 2))
+        return {"trades": len(t), "return": ret, "sharpe": sharpe(rr), "sortino": rr.mean() / down * np.sqrt(252),
+                "max_dd": dd, "calmar": ret / dd if dd > 0 else np.nan, "t": t_stat(rr), "hac_t": _hac(rr.to_numpy()),
+                "win": (t.pnl > 0).mean() if len(t) else np.nan}
+    yr = pd.to_datetime(T.exit).dt.year if len(T) else pd.Series(dtype=int)
+    rows = {y: row(r[r.index.year == y], L.equity[L.index.year == y], T[yr == y]) for y in sorted(set(r.index.year))}
+    rows["all"] = row(r, L.equity, T)
+    return pd.DataFrame(rows).T.rename_axis("year")
 
 
 def risk_report(L, T, calls=(), model="none"):
@@ -105,7 +131,8 @@ def risk_report(L, T, calls=(), model="none"):
         f"{'wiped out' if m == 0 else f'margin {m:.0%}'}: {1 / (dstar + m):.0f}x" for m in (0, .02, .05, .10)))
     if len(T):
         print("worst single trades (deepest open loss, % of equity):" + "".join(
-            f"\n               {x.fly:22s} {x.worst:+6.2%}  {pd.Timestamp(x.worst_day):%Y-%m-%d}  closed {x.pnl:+10,.0f} ({x.why})"
+            f"\n               {x.fly:22s} {x.worst:+6.2%}  "
+            f"{'never below 0' if pd.isna(x.worst_day) else f'{pd.Timestamp(x.worst_day):%Y-%m-%d}':>13s}  closed {x.pnl:+10,.0f} ({x.why})"
             for x in T.nsmallest(3, "worst").itertuples()))
     if model != "none":
         m = L.maint / L.equity
@@ -116,7 +143,7 @@ def risk_report(L, T, calls=(), model="none"):
 
 def significance(r, T):
     """Book: plain and HAC t of the mean daily return; trades: t of the mean P&L per trade (bp) and the win rate."""
-    print(f"t-stats        daily mean return: t {r.mean() / r.std() * np.sqrt(len(r)):.2f} plain, {_hac(r.to_numpy()):.2f} HAC(21)", end="")
+    print(f"t-stats        daily mean return: t {t_stat(r):.2f} plain, {_hac(r.to_numpy()):.2f} HAC(21)", end="")
     if len(T):
         b, w = T.bp.dropna(), (T.pnl > 0).mean()
         print(f" | per trade {b.mean():.1f} bp, t {b.mean() / b.std() * np.sqrt(len(b)):.2f}, win {w:.0%} "

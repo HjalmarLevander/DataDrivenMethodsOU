@@ -1701,3 +1701,13 @@ books. Most of the gap is 2006-10, where the fixed list is in sample (it was cho
 behind in 2011-17, where neither list has seen the data: MCMC trails in 5 of 7 years (by 0.4 points of return a year
 on average), MLE in 4 of 7. So the validation sample gives no support to "the list goes stale": a list chosen once on
 2000-10 traded 2011-17 at least as well as a list refreshed every January. Step 4 runs once as registered.
+
+## 2026-12-15 — FIX: `--lev` trade table in the scaled book's own dollars (no 10x number changes)
+`--lev L` runs the 10x book and multiplies every daily return by L/10 (Sharpe unchanged). The equity, drawdown,
+leverage and margin of the scaled book were right, but its trade table multiplied each trade's dollars by the flat L/10,
+while the scaled book's positions are the 10x book's times k_t = (L/10) x (scaled equity / 10x equity), which grows as
+the scaled book compounds faster. In the 2018-25 MCMC run at 40x with stop 2 the trades summed to $486k against an
+equity change of $544k. Now (`engine.scaled`, using the engine's position log): each position's daily P&L is x k_t, a
+trade's P&L is the sum of its days, and the trades add up to the equity change exactly (`tests/test_scale.py`). Lots
+and notional are x k on the entry day, bp / trade follows, and the deepest open loss (a share of equity) is x L/10.
+Nothing at 10x changes; at other leverage only the trade table (bp / trade, win rate, worst trade) changes.

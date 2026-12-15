@@ -26,6 +26,7 @@ results/*
 !results/extension/
 results/extension/tables/C_trades_*.csv
 results/extension/tables/C_daily_*.csv
+results/extension/runs/
 
 # Research history: kept on disk, out of the repo. The record of every result is report/research_log/DECISIONS.md.
 experiments/
@@ -35,8 +36,10 @@ scripts/*
 !scripts/02_build_dataset.py
 !scripts/03_replicate.py
 !scripts/04_extend.py
+!scripts/05_reselect.py
 report/research_log/*
 !report/research_log/DECISIONS.md
 !report/research_log/proposal.pdf
 !report/research_log/proposal.tex
 !report/research_log/derivation_m_star.md
+results/extension/figures/run_*.png

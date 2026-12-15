@@ -31,13 +31,16 @@ flies:
     train: ["1999-12-31", "2010-12-31"]
     test: ["2010-12-31", "2017-12-31"]
     oos: ["2017-12-31", "2020-12-31"]
-  run_oos: false                  # 2018+ is locked; also needs OOS_CONFIRM=yes
   select:                         # AR(1) pre-filter (futures/select.py)
     end: "2010-12-31"             # contract years scored: expiring <= end (2017-12-31 = the "rule B" list, used for 2018-20)
     candidates_end: "2010-12-31"  # candidate flies: >= 3 contract years expiring <= this date (189 flies)
     p_max: 0.001
     nrep: 200                     # random-walk paths per fly for the p-value
     file: data/processed/flies_selected.csv
+    oos_end: "2017-12-31"         # for 2018-25 runs: the same test on contract years up to 2017 (as registered)
+    oos_file: data/processed/flies_selected_2017.csv
+    mode: fixed                   # fixed: the lists above.  annual (post hoc): re-select each Jan 1 on data <= Y-1
+    annual_dir: data/processed/flies_annual
   posterior:
     draws: 500                    # MH chains kept through the contract year = posterior draws per decision
     prior_n: 250                  # earlier contract years count as this many sessions
@@ -49,9 +52,13 @@ flies:
     keep: 0.8                     # fill only if >= 80% of the signal-day edge is still there
     delta: 0.5                    # slippage allowance in the band (ticks per contract per side)
     cap: null                     # max sessions in a trade (null = none)
+    stop: null                    # exit if X moves against the trade by stop x its distance to mu at the fill (null = none)
+    market_stop: null             # post hoc: close a market's flies when its P&L is this share of equity below its peak
+    market_timeout: 252           # ... and take no entry in that market for this many sessions (null stop = none)
   book:
     capital: 1000000
-    lev: 10.0                     # max gross notional of all legs / equity
+    lev: 10.0                     # max gross notional of all legs / equity: the book is built at this cap.
+                                  # --lev L multiplies every position by L / 10 (Sharpe unchanged).
     W: 0.05                       # target notional per trade, share of the max book
     part: 0.10                    # <= 10% of the thinnest leg's 20-session median volume
     lots: nearest                 # nearest | fractional
@@ -60,7 +67,9 @@ flies:
     slip_ticks: 0.0               # extra slippage charged (ticks per contract per side)
     tick: {CL: 10, NG: 10, HO: 4.2, RB: 4.2, GC: 10, SI: 25, HG: 12.5, ZC: 12.5, ZW: 12.5, ZS: 12.5, ZL: 6, ZM: 10,
            ZO: 12.5, KE: 12.5, SB: 11.2, KC: 18.75, CC: 10, CT: 5, OJ: 7.5, LE: 10, HE: 10, GF: 12.5, BRN: 10, G: 25,
-           DC: 20, 6C: 5.0}       # $ per tick per contract
+           DC: 20, 6C: 5.0,
+           PL: 5.0, PA: 5.0, ZR: 10.0, 6E: 6.25, 6J: 6.25, 6S: 6.25, ES: 12.5, NQ: 5.0, ZT: 7.8125, ZF: 7.8125,
+           ZN: 15.625, ZB: 31.25, UB: 31.25, LBS: 11.0}   # $ per tick per contract (current exchange minimum ticks)
   margin:
     model: span                   # none | gross_pct | span
     gross_pct: {rate: 0.10, init_mult: 1.0}     # maintenance = rate x gross notional

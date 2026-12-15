@@ -83,6 +83,20 @@ def check_trade_length_variance(sims):
     return pd.DataFrame(rows)
 
 
+def check_wide_band_variance(m=1.5, chunks=25, njobs=-1):
+    """T3b: the one T3 cell that misses (half-life 20, m = 1.5 s), rerun with 25 x the trades.  25 independent chunks of
+    n_cycles trades, each with its own seed; the se of the pooled sd is the spread of the chunk sds / sqrt(chunks),
+    which needs no distributional assumption."""
+    from joblib import Parallel, delayed
+    kappa = R["kappas"][0]
+    T = Parallel(n_jobs=njobs)(delayed(M.many_trades)(kappa, S * np.sqrt(2 * kappa), -m * S, m * S, DT, N, SEED + 1000 + i)
+                               for i in range(chunks))
+    sds = np.array([t.std() for t in T])
+    return pd.DataFrame([{"half_life": np.log(2) / kappa, "m_over_s": m, "trades": chunks * N,
+                          "sd_formula": np.sqrt(M.bertram_variance(-m, m)) / kappa, "sd_simulated": np.concatenate(T).std(),
+                          "se": sds.std(ddof=1) / np.sqrt(chunks), "chunk_sd_min": sds.min(), "chunk_sd_max": sds.max()}])
+
+
 ALPHA, ETA = 180.9670, 0.1538            # Bertram's example (ANZ.AX / ANZ.NZ), used in his Tables 1-2 and Figures 1-5
 PAPER_T1 = [(0.001, -0.0047152, -0.0048750, 0.49236, 0.492250), (0.002, -0.0060232, -0.0063549, 0.44219, 0.441760),
             (0.003, -0.0069778, -0.0074910, 0.40214, 0.401160), (0.004, -0.0077651, -0.0084682, 0.36797, 0.366200),
