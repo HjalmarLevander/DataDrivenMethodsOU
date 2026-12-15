@@ -908,7 +908,7 @@ Per the reading rule: the band's edge, if real, sits in the strictest ~40 trades
 Handoff mission item 1. Question: with the truth known, (i) which of kappa, s, the centre and the centre's drift can one price series identify, and
 (ii) how much could ANY better estimator add over the proposal's window posterior, measured against oracles. Code: `models/moving_centre.py`,
 `experiments/hjalmar/truth_sim.py`, `experiments/hjalmar/identifiability.py`.
-Model family (math page https://claude.ai/artifact/9eJHwB4jkeNTuW7REhQLdp): X_t = mu_t + chi_t; centre mu a random walk with sd tau per session;
+Model family: X_t = mu_t + chi_t; centre mu a random walk with sd tau per session;
 stretch chi an OU(kappa, s). tau = r s / sqrt(252): r = how far, in stretch sds, the centre wanders in a year (random-walk sd). r = 0 is the proposal.
 Posteriors are computed by exact quadrature, not by MH, in this study: JointMH targets the same posterior and was validated against quadrature
 (tests/test_mcmc.py), one JointMH fit takes 0.84 s (measured) against ~10 ms for the grid, and quadrature has no Monte Carlo error. An MH sampler on
@@ -1232,7 +1232,7 @@ cells, lower in 7, one tie; differences 0.0-0.2, far inside one SE. Per-window v
 and exceeds z = 2's: no sign of lower risk from smarter entries. Pattern not pre-registered (hypothesis only): with weights refit every 21 sessions the MCMC
 version has a higher Sharpe than the MLE version in all 4 groups (energy -0.90 vs -1.23, grains -0.07 vs -0.21, large caps -0.27 vs -0.48, oil +0.40 vs +0.07).
 
-## 2026-11-07 — Moving-centre MCMC in `src/project/online.py`: verified (Claude, overnight, requested by Hjalmar)
+## 2026-11-07 — Moving-centre MCMC in `src/project/online.py`: verified
 `PathMCMC`: x_t = mu_t + y_t, y OU (h, s), mu a random walk with daily variance q; Metropolis on (h, s, q) with the path integrated out
 exactly by a Cholesky pass over its tridiagonal precision (`_forward`, O(T)); today's centre and whole paths drawn given theta. Same model
 as `ouspread/models/moving_centre.py` (q = r^2 s^2 / 252). What it took to make it correct:
@@ -1616,3 +1616,38 @@ and it is consistent with the October crack-spread finding that the gate trades 
 - Reading: the posterior beats the plug-in by abstaining when uncertain; on livestock flies every rule earns.
 
 **Validation proposal.** Primary rule changed to (am), MCMC, with (a) reported alongside. Still not run; Hjalmar's call.
+
+## 2026-12-15 — POST-HOC: annual walk-forward fly re-selection (written before any code)
+**Status: post-hoc.** Added after seeing the 2018-25 frozen result: with the fly list never updated, the edge decays after
+2020 (2018-25 MCMC at 40x: Sharpe 0.64, 2021-24 near 0 bp per trade). Hypothesis: the list goes stale. The registered
+2018-20 test and its pass are unaffected; whatever this shows is reported as post-hoc.
+
+**The rule (one rule; no other frequency, threshold or window is tried).** Each January 1 of year Y, rerun the rule-B
+selection test unchanged: pooled within-year Dickey-Fuller t, p from 200 random-walk paths per fly, select at p < 0.001.
+Every input is cut at Dec 31 of Y-1:
+- scored contract years: front leg expiring <= Y-1;
+- candidates: flies with >= 3 such contract years. (Rule B fixed the candidates at "3 contract years by 2010"; that would
+  look ahead for Y <= 2010 and lock out every fly that appears later.)
+- liquid delivery months (which flies exist): the same rule (median peak open interest >= 5% of the busiest month) on
+  contract years expiring <= Y-1, using every contract year in the data. The 2005 floor is dropped in this mode: it would
+  leave one contract year in 2006.
+- Not cut: first-notice / last-trade dates. They are exchange calendar dates, published when a contract is listed.
+
+**Trading.** Year Y's list gates new entries whose signal day is in Y. Open trades in flies that drop out run to their
+normal exit; there are no new entries in them. A newly added fly's fly-years get the same prior (earlier contract years
+as 250 sessions) and warm-up as any fly-year. Vote, keep, exits, costs, sizing and margin are unchanged.
+Config: `flies.select.mode = fixed | annual` (default fixed, so every existing result reproduces). Each year's list:
+`results/extension/tables/E_selection_by_year.csv`.
+
+**Tests before any run.** (1) Altering any price or volume after Dec 31 of Y-1 leaves year Y's list unchanged. (2) mode
+fixed reproduces the frozen 2018-25 run exactly (same trades, same Sharpe).
+
+**Step 3, validation on 2000-17 only.** Trade 2006-17 (the first list has >= 5 years of history), fixed vs annual, MCMC
+and MLE, lev 10, base cost and +1 tick. Reported: Sharpe, HAC t, return / yr, max DD, trades / yr, average list size,
+turnover per year. Caveat: the fixed arm's list was chosen on 2000-10, so 2006-10 is in sample for it (this favours fixed).
+The result is written here before step 4, whatever it shows.
+
+**Step 4, 2018-25, run once.** Annual mode, MCMC and MLE, lev 10 (primary) and lev 40 with the settings that reproduce
+the frozen 40x run (431 trades, $1,544,159). Compared with fixed on 2018-20, 2021-25 and 2018-25 separately. No reruns
+with changes after seeing step 4; a bug stops the work, is documented here, and goes to Hjalmar.
+
