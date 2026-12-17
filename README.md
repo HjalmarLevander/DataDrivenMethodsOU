@@ -43,7 +43,7 @@ make all
 |---|---|---|---|
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
-| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~4 h the first time, ~1 min after |
+| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~1.5 h the first time, ~1 min after |
 | | `make test` | formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead | ~5 min |
 
 `make extend` runs about 45 engine books once and saves each one in `results/extension/runs/`. A second run reads them
