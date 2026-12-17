@@ -1,203 +1,267 @@
-# Bertram (2010) replication and an MCMC extension on futures butterflies
+# Bertram (2010): replication, and his optimal bands traded with estimated parameters
 
-Reproduces W. K. Bertram, *Analytic solutions for optimal statistical arbitrage trading* (Physica A 389, 2010), then
-trades his optimal bands on futures butterflies with the OU parameters estimated by MCMC instead of assumed known.
-Equation, table and figure numbers follow the 2009 version of the paper (SSRN 1505073).
+We reproduce W. K. Bertram, *Analytic solutions for optimal statistical arbitrage trading* (Physica A 389, 2010).
+Then we trade his optimal bands on futures butterflies, with the OU parameters **estimated** (an MCMC posterior)
+instead of assumed known. The benchmark is the same rule driven by a maximum-likelihood fit. Equation, table and
+figure numbers follow the 2009 version of the paper (SSRN 1505073).
 
-Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
+**Team.** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
+
+> **The futures part needs the course's `futspread` package and its data.** `futspread` is not on PyPI. Put the folder
+> that contains `futspread/` on `PYTHONPATH` (setup below). Without it, the replication and part A still run. Parts C-H
+> of the extension, everything in the presentation after the replication, need it.
 
 ---
 
-## Quickstart
+## Setup
+
+Python 3.12.3. Every dependency is pinned in `pyproject.toml`.
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 export PYTHONPATH=/path/to/DataDrivenMethodInFinance
-
-make replicate
-make extend
-make test
-python -m project.futures.engine --start 2018 --end 2020
 ```
 
-`PYTHONPATH` points at the folder that contains the course's `futspread/` package; it is only needed for the futures
-book (part C). If the futspread data is not in `~/futspread_data`, also set `FUTSPREAD_ROOT`. On Windows, activate
-with `.venv\Scripts\activate`.
+- `PYTHONPATH`: the folder that **contains** the `futspread/` package (the course repository).
+- **Futures data**: `futspread` reads it from `~/futspread_data`; set `FUTSPREAD_ROOT` if it lives elsewhere. To pull it
+  from WRDS: `python -m futspread download --username <your WRDS login>` (WRDS Datastream futures, `tr_ds_fut`).
+- **Crack-spread data** (part B only): `make data` pulls it from WRDS Datastream. Set `data.wrds_user` in
+  `configs/config.yaml`, or point `data.local_cache` at a local copy.
+- **No data is committed.** WRDS data is licensed: `data/` is in `.gitignore`.
 
 ---
 
-## Reproduce the results
-
-| Command | Reproduces | Time | Output |
-|---|---|---|---|
-| `make replicate` | Stage 1: Bertram's tables 1-2 and figures 1-5, checked against simulation | ~25 min | `results/replication/` |
-| `make extend` | Stage 2: A simulated OU, B crack spreads, C the futures books 2000-10 and 2011-17, P the presentation up to 2017 | ~1.5 h | `results/extension/` |
-| `make oos` | Part P for 2018-20, 2018-25 and 2021-25 too (P1-P6, incl. the post-hoc P5 and P6c) | ~1.5 h more | `results/extension/presentation/` |
-| `make reselect` | Post hoc: annual fly re-selection vs the frozen list, 2018-25 (`report/annual_reselection.md`) | ~1 h | `results/extension/` (E_) |
-| `python -m project.futures.engine --start 2018 --end 2020` | the 2018-20 out-of-sample test, trade for trade | ~7 min | terminal + figure |
-| `make test` | formula checks, MCMC parameter recovery, margin, look-ahead | ~5 min | terminal |
-| `make all` | data, replicate and extend (needs WRDS access for part B) | ~2 h | |
-
-`python scripts/04_extend.py C` runs part C alone. Engine runs are saved in `results/extension/runs/` and reused, so a
-second `make extend` or `make oos` takes minutes; `make clean-runs` after changing the engine. Times are for a 10-core
-laptop. Every output file is listed in `results/README.md`. All parameters and seeds are in `configs/config.yaml`, so every
-run is deterministic.
-
----
-
-## Run your own simulation
-
-Give the years. Everything else is optional and defaults to the settings behind the reported results
-(`configs/config.yaml`, section `flies:`).
+## Reproduce everything: one command
 
 ```bash
-python -m project.futures.engine --start 2011 --end 2017
-python -m project.futures.engine --start 2014 --end 2014 --method mcmc
-python -m project.futures.engine --start 2011 --end 2017 --lev 40
-python -m project.futures.engine --start 2013 --end 2015 --vote 0.6 --slip 1
+make all
 ```
 
-or from Python:
+| Step | Command | What it does | Time (10-core laptop) |
+|---|---|---|---|
+| 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
+| 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
+| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~4 h the first time, ~1 min after |
+| | `make test` | formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead | ~5 min |
 
-```python
-from project.futures.engine import run
-r = run(2013, 2015, method="mcmc", lev=40)
-r["mcmc"]["summary"], r["mcmc"]["daily"], r["mcmc"]["trades"]
+`make extend` runs about 45 engine books once and saves each one in `results/extension/runs/`. A second run reads them
+back. `python scripts/04_extend.py C` reruns part C alone. After changing the engine, `make clean-runs` deletes the
+saved books. Every seed and parameter is in `configs/config.yaml`, so every run is deterministic.
+
+---
+
+## Where each slide comes from
+
+All outputs are in `results/`; `results/README.md` describes each file.
+
+| Slide | Content | Part | Files (`results/extension/`) |
+|---|---|---|---|
+| 2-4 | Bertram's model, the replication | `make replicate` | `results/replication/` (T1-T6, F0-F9, B1-B5) |
+| 6, 16 | validation 2011-17: MCMC vs MLE | C | `tables/C_results.csv`, `figures/C_by_year_validation.png`, `figures/C_equity_validation.png` |
+| 7 | vote and trade size, 2000-10 only | D | `tables/D_vote.csv`, `tables/D_size.csv`, `figures/D_sensitivity.png` |
+| 8, 9, 11 | out of sample 2018-25: Sharpe with 90% interval, by year | C | `tables/C_results.csv`, `figures/C_by_year_oos.png`, `figures/C_by_year_oos_mcmc.png`, `figures/C_equity_oos.png` |
+| 10 | the two deepest drawdowns, by market | F | `tables/F_drawdowns.csv`, `figures/F_drawdown_1.png`, `figures/F_drawdown_2.png` |
+| 12 | costs: +0 to +3 ticks of slippage | E | `tables/E_costs.csv`, `figures/E_costs.png` |
+| 13 | MCMC minus MLE, paired | C | `tables/C_differences.csv` |
+| 15 | exploratory: stop loss, equal-risk sizing | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
+| 17-20 | appendix: trades of 2001-17 (win rate, exits, years, markets) | G | `tables/G_*.csv`, `figures/G_*.png` |
+
+---
+
+## Run a new simulation
+
+```bash
+python -m project.futures.engine --start 2014 --end 2016
+python -m project.futures.engine --start 2018 --end 2020 --method mcmc,mle0 --lev 40
+python -m project.futures.engine --start 2011 --end 2017 --set vote=0.6 slip=1
 ```
 
-A run shows its progress, prints a risk report and a results table for each book, and saves a figure (equity,
-drawdown, leverage, margin) to `results/extension/figures/run_<years>.png`.
+- `--start`, `--end`: years whose fly contracts expire in the run, inside 2000-2017 or inside 2018-2025.
+- `--method`: any of `mcmc`, `mle`, `mle0` (default `mcmc,mle`).
+- `--lev`: show the book at this leverage (below).
+- `--set KEY=VALUE`: change any setting of `configs/config.yaml`, section `flies:`, e.g. `vote`, `W`, `keep`, `slip`.
 
-| Option | Meaning | Default |
-|---|---|---|
-| `--start`, `--end` | years whose fly contracts expire in the run; 2000-2017 or 2018-2025 | 2011, 2017 |
-| `--method` | `mcmc`, `mle` or `both` | `both` |
-| `--markets` | only these markets, e.g. `LE,HE,GF` (a quick test) | all |
-| `--lev` | maximum gross leverage: every position x lev / 10. Sharpe is unchanged; return, risk and margin scale (40 gives about 10% volatility) | 10 |
-| `--W` | size of one trade, as a share of the maximum book | 0.05 |
-| `--vote` | MCMC: share of posterior draws beyond Bertram's band needed to enter | 0.5 |
-| `--k` | MLE: enter when the distance from the centre is at least k x band | 1.0 |
-| `--keep` | fill next day only if this share of the edge remains | 0.8 |
-| `--slip` | extra cost, ticks per contract per side (1 = the cost stress test) | 0 |
-| `--margin` | `none`, `gross_pct` or `span` (exchange-style) | `span` |
-| `--save NAME`, `-v 1` | write trades and daily P&L to CSV; print every trade | off |
-
-`python -m project.futures.engine --help` lists the rest (`--capital`, `--part`, `--lots`, `--cap`, `--delta`,
-`--cost`, `--draws`, `--plot`).
-
-**Leverage.** Each trade is 5% of a full book, and a full book is 10x the account, so up to about 20 trades are open
-at once (on an average day about 9, so average leverage is about 5x). `--lev L` multiplies every position by L / 10:
-same trades, same Sharpe, L / 10 times the return and risk. Above about `--lev 30`, some positions would exceed 10% of
-their market's daily volume, so read large values as "the strategy at that risk", not as a book that could be filled.
-
-**Years.** 2000-2017 trade the flies selected on 2000-10. Runs from 2018 use the same test refit on data up to 2017,
-built automatically the first time. A run cannot span 2017 and 2018. 2026 is refused: most series end in April 2026.
+The run prints a risk report, a results table for each book, the results by year and the MCMC - MLE paired Sharpe. It
+saves a figure (equity, drawdown, leverage, margin) to `results/extension/figures/run_<years>.png`. From Python,
+`from project.futures.engine import run; r = run(2014, 2016)` gives each book's summary, daily P&L, trades and
+positions.
 
 ---
 
 ## Method
 
-**Stage 1, replication.** Bertram's paper is analytic: the expected cycle time of an OU spread traded between bands
--m and +m, and the band m* that maximises return per unit time (or the Sharpe ratio) net of a fixed cost. We evaluate
-his formulas, solve for m* three independent ways, and check everything against simulated first-passage times.
-Write-up: `report/replication_walkthrough.md`.
+**Replication.** Bertram's paper is analytic. It gives the expected length of a trading cycle of an OU spread traded
+between bands -m and +m, and the band m* that maximises return per unit time (or the Sharpe ratio) net of a fixed
+cost. We evaluate his formulas, solve for m* three independent ways, and check every formula against simulated
+first-passage times. Write-up: `report/replication_walkthrough.md`.
 
-**Stage 2, extension.** We drop the assumption that the OU parameters are known.
+**Extension.** We drop the assumption that the OU parameters are known.
 
-- **What we trade.** Butterflies X = P(month 1) - 2 P(month 2) + P(month 3) on three consecutive liquid delivery
-  months of one commodity, 34 markets. A fly is neutral to the price level and the slope of the curve; what remains,
-  curvature, is the part most plausibly mean reverting.
-- **Selection.** A fly is traded only if it rejects a random walk (pooled AR(1) test, p < 0.001 against its own
-  simulated random walks) on data before the trading period: 100 of 189 flies on 2000-10. No P&L is used.
-- **Signal.** At each close, 500 Metropolis-Hastings draws of (kappa, mu, sigma) give 500 Bertram bands. If at least
-  50% of draws put X beyond its band, the fly is sold (or bought).
-- **Execution.** Fill at the next close only if 80% of the edge remains. Exit when X returns to the centre mu, or
-  2 sessions before first notice. Cost: 2.5 bp of each leg's notional per side.
-- **Book.** $1M; each trade 5% of the maximum book; gross leverage capped at 10x; fills capped at 10% of the thinnest
-  leg's volume; whole contracts; exchange-style margin (99% two-day move per fly).
-- **Benchmark.** The same rule driven by the single AR(1) maximum-likelihood estimate.
+- **What we trade.** A butterfly is X = P(month 1) - 2 P(month 2) + P(month 3), on three consecutive liquid delivery
+  months of one commodity. It is neutral to the price level and to the slope of the curve. What remains is
+  curvature, the part most plausibly mean reverting.
+- **Which flies.** 189 candidate flies across 34 markets. A fly may trade only if its earlier data reject a random walk
+  (AR(1) test against its own simulated random walks, p < 0.001). Selected on 2000-10: 100 flies, traded 2000-17.
+  Selected on data up to 2017: 104 flies, traded 2018-25. No P&L is used to select.
+- **Signal (MCMC).** Each fly carries 500 Metropolis-Hastings draws of its OU parameters, updated at every close. Each
+  draw gives a Bertram band. If at least 50% of the draws put X beyond its band, the fly is sold (or bought).
+- **Execution.** Fill at the next close, only if 80% of the edge is still there. Exit when X returns to the centre mu,
+  or 2 sessions before first notice. Cost: 2.5 bp of each leg's notional per side. The band also allows for half a
+  tick of slippage.
+- **Book.** $1M. Each trade is 5% of the full book; gross leverage at most 10x; fills at most 10% of the thinnest
+  leg's volume; whole contracts; exchange-style (SPAN) margin, checked at every close.
+- **Benchmarks.** The same rule driven by a single maximum-likelihood estimate:
+  - **MLE** (the presentation's benchmark): the same model as MCMC, time-varying volatility included, fitted by
+    maximum likelihood.
+  - **MLE, no beta** (`mle0`): a plain AR(1) fit. This was the registered benchmark of the 2018-20 test. The
+    beta-aware MLE was added after that test as a fairness check: it gives the benchmark the same model, so the
+    comparison isolates posterior against point estimate. It is post hoc, and labelled so.
+
+**Time-varying volatility (Zhang 2020).** The OU shock size scales as r^beta, where r is the fly's recent absolute
+change relative to its longer-run level, and beta is estimated with the other parameters. This was **not part of the
+original proposal**. We kept it because it made the flies behave more like an OU process: calm and volatile stretches
+no longer distort the band. It goes somewhat beyond what we set out to do.
+
+**Why 40x leverage.** The book is built at 10x maximum gross leverage, where it averages about 5x and returns a few
+percent a year. The presentation shows every book at 40x, every position times 4, only so that growth looks like a
+fund's (about 10% volatility a year). Sharpe ratios, t-statistics, win rates and the trades themselves are the same at
+any leverage. **Read the Sharpe ratios; the leverage can be ignored.** `report.lev` in the config sets it.
 
 ---
 
 ## Results
 
-| Period | Book | Trades | Sharpe | Return / yr | Max DD | Avg leverage | HAC t | Margin calls |
-|---|---|---|---|---|---|---|---|---|
-| 2000-10, selection (in sample) | MCMC | 805 | 2.24 | 5.5% | 2.2% | 4.7x | 8.12 | 0 |
-| | MLE | 917 | 2.04 | 5.0% | 2.7% | 5.6x | 7.67 | 0 |
-| 2011-17, validation | MCMC | 388 | 1.74 | 4.1% | 2.2% | 5.6x | 5.24 | 0 |
-| | MLE | 472 | 1.85 | 4.4% | 2.2% | 6.3x | 5.61 | 0 |
-| **2018-20, out of sample** | **MCMC** | **97** | **0.97** | **2.3%** | **2.4%** | **4.6x** | **2.05** | **0** |
-| | MLE | 148 | 0.86 | 2.4% | 2.5% | 6.8x | 1.94 | 0 |
+Sharpe ratios of daily returns, annualised, with no risk-free rate (futures P&L is already an excess return). 90%
+intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `tables/C_results.csv` has every row.
 
-Sharpe uses daily returns, annualised, with no risk-free rate (futures P&L is already an excess return). Tables:
-`results/extension/tables/C_books.csv`; figure: `results/extension/figures/C_equity.png`.
+| Period | Book | Trades | Sharpe [90% CI] | Return / yr | Max DD | HAC t |
+|---|---|---|---|---|---|---|
+| 2000-10, train (in sample) | MCMC | 805 | 2.24 [1.82, 2.63] | 23.9% | 8.7% | 8.12 |
+|  | MLE | 908 | 2.15 [1.76, 2.51] | 23.0% | 7.0% | 8.37 |
+|  | MLE, no β | 917 | 2.04 [1.62, 2.45] | 21.5% | 10.6% | 7.67 |
+| 2011-17, validation | MCMC | 388 | 1.74 [1.19, 2.30] | 17.3% | 8.7% | 5.24 |
+|  | MLE | 454 | 1.70 [1.16, 2.25] | 17.7% | 9.2% | 5.20 |
+|  | MLE, no β | 472 | 1.85 [1.34, 2.39] | 18.5% | 8.7% | 5.61 |
+| **2018-25, out of sample** | **MCMC** | **391** | **0.77 [0.20, 1.39]** | **7.4%** | **20.2%** | **2.16** |
+|  | MLE | 508 | 0.82 [0.26, 1.39] | 7.8% | 15.2% | 2.39 |
+|  | MLE, no β | 533 | 0.61 [0.08, 1.17] | 5.8% | 22.0% | 1.83 |
+| 2018-20, registered test | MCMC | 97 | 0.97 [0.19, 1.78] | 9.1% | 9.3% | 2.05 |
+|  | MLE | 140 | 1.02 [0.17, 1.95] | 11.4% | 9.8% | 1.97 |
+|  | MLE, no β | 148 | 0.86 [0.15, 1.69] | 9.5% | 9.8% | 1.94 |
 
-- **The strategy earns out of sample, but less than in validation.** Profit comes from trades that revert (99% win
-  rate); losses from the ~25% that never revert and are closed before expiry. Lean hogs give ~70% of 2018-20 profit.
-- **MCMC vs MLE: no significant difference.** MCMC - MLE Sharpe: +0.20 [+0.02, +0.37] in 2000-10, -0.11 [-0.40, +0.15]
-  in 2011-17, +0.12 [-0.45, +0.66] in 2018-20 (90% paired block bootstrap). The posterior's value is abstention: it
-  takes 12-34% fewer trades, and the trades it skips earn less.
-- **Costs.** At +1 tick per contract per side, Sharpe is 1.10 (2011-17) and 0.51 (2018-20).
-- **Leverage and margin.** Loss per $ of gross notional: worst day -0.5%, worst drawdown -1.1% (2018-20), so even a book
-  held full at 10x would have lost about 11% at worst. Peak margin use was 3-7% of equity in every period.
+- **The strategy earns out of sample, about half its validation Sharpe.** Profit comes from the trades that revert;
+  losses from the few that never do and are closed before expiry. Lean hogs carry much of the profit, and one cocoa
+  episode (2023-24) is the deepest drawdown.
+- **MCMC vs MLE: no significant difference.** MCMC - MLE Sharpe out of sample: -0.05 [-0.60, +0.50]; against MLE no beta: +0.17 [-0.22, +0.52] (90% paired block bootstrap, `tables/C_differences.csv`). The posterior's value is abstention: it trades less and earns
+  more per trade.
+- **Costs.** Bertram's band already pays 2.5 bp per side. Extra slippage on top of that: out of sample, Sharpe stays
+  positive up to 1.5 ticks per contract per side for MCMC (MLE 1.4, MLE no beta 1.2); in validation up to 2.6-2.8 ticks
+  (`tables/E_costs.csv`).
+- **The registered 2018-20 test** (MCMC, criteria in `report/freeze/expectations.md`): Sharpe above the -2 SE bound,
+  pass; HAC t > 2, pass (2.05); positive at +1 tick, pass; zero margin calls under the registered 10%-of-gross rule,
+  **fail**. That rule ignores that a fly's legs offset; SPAN margin was added afterwards, labelled post hoc, with 0
+  calls.
+- **2021-25.** `report/freeze/holdout_2021-25.md` froze the rule and criteria before any 2021+ data was used. The
+  presentation reports 2018-25 as one book from a single $1M start rather than a separate 2021-25 run; the by-year
+  rows show 2021-25 inside it (`tables/C_by_year_oos.csv`).
 
-**2018-20 against the pre-registered criteria** (MCMC; `report/freeze/expectations.md`): Sharpe above the -2 SE
-bound, pass; HAC t > 2, pass (2.05); positive at +1 tick, pass. No margin call under the registered rule (10% of
-gross notional): **fail**, 3 small calls. That rule ignores that a fly's legs offset; exchange-style margin was added
-after the failure, with 0 calls, and is labelled post hoc.
+### Exploratory (not in the frozen rule): no benefit
 
-**2021-25, second holdout.** The futspread data turned out to run to 2026, so 2021-25 was never used. Its rule and
-criteria were frozen before any run: `report/freeze/holdout_2021-25.md`.
+Part H tries two changes after seeing the out-of-sample drawdowns. Neither helped, so neither is in the rule.
+
+| Change | Period | Sharpe, frozen -> changed | Return / yr | Max DD |
+|---|---|---|---|---|
+| Stop loss: exit once X moves against the trade by 2x its distance to mu | 2018-25 | 0.77 -> 0.64 | 7.4% -> 5.4% | 20.2% -> 16.9% |
+| Equal-risk sizing: each trade sized to the same typical daily $ move, not the same notional | 2023-24 (the cocoa drawdown) | 0.05 -> -0.51 | 0.0% -> -6.8% | 21.9% -> 26.3% |
+
+The stop cuts the drawdown a little but gives up more return; equal-risk sizing makes the worst stretch worse.
+`tables/H_exploratory.csv`.
 
 ---
 
 ## Data discipline
 
 - **No look-ahead.** A decision at close t trades at close t+1. `tests/test_engine_lookahead.py` changes all data
-  after a date and checks that no earlier decision changes.
-- **Train / validation / test.** Flies and rule were chosen on 2000-10. 2011-17 is validation, not a clean test:
-  three settings (keep 80%, the slippage allowance, no time cap) were chosen on it. 2018-20 is the test, run once on a
-  rule frozen beforehand (`report/freeze/`).
-- **Everything tried is counted.** 166 configurations were tried on real data; the expected Sharpe is deflated for
-  them (`report/freeze/expectations.md`). Every decision and deviation is dated in `report/research_log/DECISIONS.md`.
+  after a date and checks that no earlier decision changes, for each book and option.
+- **Train / validation / test.**
+  - 2000-10, train: the flies, the vote and the trade size were chosen here.
+  - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
+    The flies were not. Validation results are therefore optimistic.
+  - 2018-25, out of sample: the rule was frozen and committed before it was run (`report/freeze/`). 2018-20 was the
+    registered test window; the data turned out to run to 2025, and 2021-25 was frozen before use.
+- **Everything tried is counted.** 166 configurations were tried on real data before the test, and the expected Sharpe
+  is deflated for them (`report/freeze/expectations.md`). Every decision and deviation is dated in
+  `report/research_log/DECISIONS.md`.
+- **Post hoc, labelled.** SPAN margin, the beta-aware MLE benchmark and part H came after a look at out-of-sample
+  results. None changed the MCMC rule.
+
+---
+
+## Checkpoint 1 feedback, answered
+
+| Comment | What we did | Where |
+|---|---|---|
+| T3 variance gap at wide bands (207.1 vs 196.9) not discussed | Bootstrap standard errors for every T3 cell (the trade length is heavy-tailed, so the Gaussian error bar is too small), and the cell rerun with 25x the trades: 196.3 ± 0.7 against the formula's 196.9. The original 207.1 was one unlucky seed. | `report/replication_walkthrough.md` (Trade length), `results/replication/tables/T3*.csv` |
+| Dependencies unpinned | Every dependency pinned; Python 3.12.3 | `pyproject.toml` |
+| Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed; their findings are in the research log | `src/project/`, `report/research_log/DECISIONS.md` |
+| Bertram formulas implemented twice, no agreement test | One implementation (`models.py`), which the futures engine calls. A test checks that two independent routes to the return agree | `tests/test_bertram.py::test_return_mean_is_the_rate_for_symmetric_bands` |
+
+---
+
+## Proposal vs what we delivered
+
+The original proposal is `report/research_log/proposal.pdf`.
+
+- **Market.** The proposal traded gasoline and distillate crack spreads. Those are part B (2010-17). There were too few
+  trades to tell the methods apart, so the main test moved to futures butterflies, which give hundreds of trades.
+- **Benchmarks.** The proposal's running-average z = 2 rule (Gatev-style) and the MLE plug-in are compared with the
+  MCMC rules on simulated OU paths (part A) and on the cracks (part B). The futures book uses the MLE benchmark.
+- **The proposal's noise gate** (enter only if the posterior spread of the band is small) is part A's "MCMC gate". On
+  the futures it is replaced by the vote, which uses the whole posterior.
+- **Beyond the proposal.** Time-varying volatility (Zhang 2020), above.
+
+---
+
+## Walkthrough of the extension
+
+<!-- TO BE WRITTEN by Hjalmar: a short walkthrough of how the extension works, in the style of
+     report/replication_walkthrough.md. -->
+*(to be written)*
 
 ---
 
 ## Layout
 
 ```
-configs/config.yaml          every parameter and seed; section flies: is the butterfly book
-scripts/                     01_get_data, 02_build_dataset, 03_replicate, 04_extend (run in order);
-                             05_reselect (post hoc: annual fly re-selection)
-src/project/
-  models.py                  Bertram's formulas (m*, cycle time), OU simulation, MLE
+configs/config.yaml        every parameter and seed; flies: is the futures book, report: what the slides show
+scripts/                   thin entry points, run in order
+  01_get_data.py             WRDS crack contracts -> data/raw/
+  02_build_dataset.py        crack-spread panels -> data/processed/
+  03_replicate.py            the replication -> results/replication/
+  04_extend.py               the extension, parts A-H -> results/extension/
+src/project/               all logic
+  paths.py, data.py          folders; the crack-spread data
+  models.py                  Bertram's formulas (m*, cycle time, return), OU simulation, MLE
+  features.py                entry signals (the proposal's posterior gate)
   replication.py             the checks behind tables T1-T6
   extension.py               parts A and B (simulated OU, crack spreads)
-  evaluation.py              Sharpe, HAC t, paired bootstrap, risk report
-  plotting.py                all figures
-  futures/
-    engine.py                the daily $ book: signals, fills, costs, margin; run()
-    mcmc.py                  the posterior sampler and the AR(1) MLE
-    select.py                the AR(1) fly filter -> data/processed/flies_selected*.csv
-    universe.py              markets, flies, liquidity, data loading
-    runs.py                  every engine run saved once (results/extension/runs/) and reused by C, D, E and P
-    study.py                 part C: the books on 2000-10 and 2011-17
-    present.py               part P: the presentation's tables
-tests/                       formulas, MCMC recovery, margin, look-ahead
-results/                     replication/ and extension/ (tables, figures, presentation): map in results/README.md
-report/                      replication write-up, frozen specs (freeze/), research log
+  evaluation.py              backtest of A and B; Sharpe, HAC t, bootstrap intervals, break-even, drawdowns
+  plotting.py                every figure
+  futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
+notebooks/                 exploration only (none committed)
+tests/                     formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead
+results/                   replication/ and extension/, each tables/ and figures/ (map in results/README.md)
+report/                    replication write-up, frozen test specifications (freeze/), research log
 ```
 
 ---
 
 ## Known limitations
 
-- **Data.** Not in this repository. Part B needs WRDS Datastream crack-spread data (`make data`, WRDS login or a
-  local copy); part C needs the course's `futspread` package and its WRDS futures data. Stage 1 and part A need none.
 - **Fills.** Settlement prices stand in for fills shortly before the close.
-- **Universe.** Liquid months and the market list are fixed on data up to 2017.
-- **Sample.** Three out-of-sample years cannot separate a Sharpe-1 strategy from luck with confidence
-  (2 standard errors is about 1.2 Sharpe).
+- **Universe.** Liquid delivery months and the market list are fixed on data up to 2017.
+- **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
+- **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
+  zero out of sample, MCMC from MLE is not.
