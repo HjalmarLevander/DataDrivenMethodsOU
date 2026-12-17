@@ -53,8 +53,6 @@ flies:
     delta: 0.5                    # slippage allowance in the band (ticks per contract per side)
     cap: null                     # max sessions in a trade (null = none)
     stop: null                    # exit if X moves against the trade by stop x its distance to mu at the fill (null = none)
-    market_stop: null             # post hoc: close a market's flies when its P&L is this share of equity below its peak
-    market_timeout: 252           # ... and take no entry in that market for this many sessions (null stop = none)
   book:
     capital: 1000000
     lev: 10.0                     # max gross notional of all legs / equity: the book is built at this cap.
@@ -62,6 +60,8 @@ flies:
     W: 0.05                       # target notional per trade, share of the max book
     part: 0.10                    # <= 10% of the thinnest leg's 20-session median volume
     lots: nearest                 # nearest | fractional
+    size: notional                # post hoc: notional (W above) | risk: same typical daily $ move per trade | cap: notional, cut to it
+    risk: null                    # that daily move (60-session sd of the fly's daily change x lots), share of equity
   cost:
     per_side: 0.00025             # 2.5 bp of each leg's notional per side
     slip_ticks: 0.0               # extra slippage charged (ticks per contract per side)

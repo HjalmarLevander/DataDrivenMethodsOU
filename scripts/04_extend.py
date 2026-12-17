@@ -46,6 +46,8 @@ def part_c():
     for (p, m), b in books.items():
         b["T"].to_csv(T / f"C_trades_{p}_{m}.csv", index=False)
         b["L"].to_csv(T / f"C_daily_{p}_{m}.csv")
+    for m in ("mcmc", "mle"):                                  # the shareable trade list: both periods, one file
+        pd.concat([books[(p, m)]["list"] for p in ("train", "test")]).to_csv(T / f"C_trade_list_{m}.csv", index=False)
     S.round(4).to_csv(T / "C_books.csv", index=False)
     pd.concat({f"{p}_{m}": b["yearly"] for (p, m), b in books.items()}, names=["book"]).round(4).to_csv(T / "C_yearly.csv")
     D.round(3).to_csv(T / "C_mcmc_minus_mle.csv", index=False)

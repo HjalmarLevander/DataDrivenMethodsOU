@@ -43,7 +43,7 @@ def key(start, end, settings):
 
 # Config keys added after runs were saved, at the value that leaves the engine unchanged: kept out of the stamp so the
 # saved runs stay valid.  A run that sets one carries it in its settings, and so in its key and stamp.
-LATER = {("rule", "market_stop"): None, ("rule", "market_timeout"): 252}
+LATER = {("book", "size"): "notional", ("book", "risk"): None}
 
 
 def _stamp(settings):

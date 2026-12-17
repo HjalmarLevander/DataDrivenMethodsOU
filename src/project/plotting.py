@@ -278,7 +278,7 @@ def book_run(books, title, path):
     """One engine run: equity, drawdown, gross leverage and margin used, per book.  books: {method: daily log}."""
     fig, ax = plt.subplots(4, 1, figsize=(10, 9), sharex=True, height_ratios=(2.2, 1, 1, 1))
     for m, d in books.items():
-        col = {"mcmc": "#2a78d6", "mle": "#eb6834"}[m]
+        col = COL[m]
         eq = d.equity
         ax[0].plot(d.index, eq / 1e6, color=col, lw=1.3, label=m.upper())
         ax[1].plot(d.index, 100 * (eq / eq.cummax() - 1), color=col, lw=0.8)
@@ -328,7 +328,7 @@ def sensitivity(V, S, path, ours_vote=0.5, ours_W=0.05):
     save(fig, path)
 
 
-COL = {"mcmc": "#2a78d6", "mle": "#eb6834"}            # MCMC blue, MLE orange in every figure
+COL = {"mcmc": "#2a78d6", "mle": "#eb6834", "mleb": "#1a9e77"}   # MCMC blue, MLE orange, MLE with beta green
 INK, MUTED = "#000000", "#6b6b6b"
 LIST_STYLE = {"fixed": ("-", "frozen list (chosen on data <= 2017)"), "annual": ("--", "re-selected each Jan 1 (post hoc)")}
 

@@ -7,6 +7,7 @@ from project.paths import ROOT
 
 from . import runs
 from .select import select_flies
+from .universe import SECTOR
 
 YEARS = {"train": (2000, 2010), "test": (2011, 2017)}
 
@@ -22,6 +23,22 @@ def who_traded(Tc, Tl):
                                             usd_per_trade=("pnl", "mean"), bp_per_trade=("bp", "mean"))
 
 
+def trade_list(book, period):
+    """One row per trade, to share: market, dates, size, and $ P&L before and after costs.  Costs (commission and
+    slippage) are paid half at the fill, half at the exit; the fill day's only entry in the position log is that first
+    half, so a trade's round trip is twice it (exact unless a margin call cut the position: these runs have none)."""
+    T, P = book["trades"], book["positions"]
+    half = P[P.date == P.entry].groupby(["fly", "entry"]).pnl.sum()
+    cost = -2 * half.reindex(pd.MultiIndex.from_arrays([T.fly, T.entry])).to_numpy()
+    market = T.fly.str.split("[").str[0]
+    return pd.DataFrame({
+        "period": period, "market": market, "sector": market.map(SECTOR), "fly": T.fly,
+        "side": np.where(T.side > 0, "long", "short"), "signal_date": T.signal.dt.date, "entry_date": T.entry.dt.date,
+        "exit_date": T.exit.dt.date, "sessions_held": T.hold, "exit_reason": T.why, "lots": T.lots,
+        "notional_usd": T.notional.round(2), "pnl_before_costs_usd": (T.pnl + cost).round(2), "costs_usd": cost.round(2),
+        "pnl_usd": T.pnl.round(2), "return_bp": T.bp.round(3), "vote": T.vote, "half_life_sessions": T.hl.round(2)})
+
+
 def part_c(cfg, periods=("train", "test"), njobs=4):
     """Selection (if the list is missing), then every (period, method) book, from the saved runs (project.futures.runs).
     Returns books, summary, comparison."""
@@ -33,7 +50,8 @@ def part_c(cfg, periods=("train", "test"), njobs=4):
         for m, b in runs.books(*YEARS[p]).items():
             L, T, r = b["daily"], b["trades"], runs.returns(b["daily"])
             books[(p, m)] = {"L": L, "T": T, "r": r, "summary": E.book_summary(L, T, r, b["calls"]),
-                             "yearly": E.yearly(L, T, r)}
+                             "yearly": E.yearly(L, T, r), "list": trade_list(b, f"{YEARS[p][0]}-{YEARS[p][1]}"),
+                             "calls": b["calls"]}
     S = pd.DataFrame([dict(period=p, method=m, **b["summary"]) for (p, m), b in books.items()])
     rows = []
     for p in periods:

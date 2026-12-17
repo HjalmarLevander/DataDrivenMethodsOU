@@ -58,3 +58,20 @@ def test_yearly_rows_add_up():
     assert np.isclose(Y.loc[2012, "return"], (1 + r12).prod() ** (252 / len(r12)) - 1)
     assert Y.loc[2013, "max_dd"] > 0 and np.isclose(Y.loc[2013, "max_dd"], 1 - (1 - 5e-4) ** (r.index.year == 2013).sum())
     assert np.isclose(Y.calmar.iloc[-1], Y["return"].iloc[-1] / Y.max_dd.iloc[-1])
+
+
+def test_progress_equity_is_the_scaled_book():
+    """The engine's progress line at lev 40 (scale 4) shows the same equity as engine.scaled on its daily log."""
+    import numpy as np
+    from synth import cfg, fly, window
+
+    from project.futures.engine import Engine, returns
+    from project.models import simulate_ou
+    rng = np.random.default_rng(5)
+    G = [fly(i, simulate_ou(220, np.log(2) / 8, 1.5, rng)) for i in range(3)]
+    e = Engine(G, *window(G), method="mle", cfg=cfg())
+    e.scale = 4.0
+    L, T = e.run()
+    L, r = returns(L, e.capital, e.hi)
+    out, *_ = scaled(L, T, r, 4.0, e.capital, pd.DataFrame(e.marks, columns=["date", "fly", "entry", "pnl"]))
+    assert len(T) > 0 and np.isclose(e.shown, out.equity.iloc[-1], rtol=1e-12)
