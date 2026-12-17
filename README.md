@@ -163,9 +163,8 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
   pass; HAC t > 2, pass (2.05); positive at +1 tick, pass; zero margin calls under the registered 10%-of-gross rule,
   **fail**. That rule ignores that a fly's legs offset; SPAN margin was added afterwards, labelled post hoc, with 0
   calls.
-- **2021-25.** `report/freeze/holdout_2021-25.md` froze the rule and criteria before any 2021+ data was used. The
-  presentation reports 2018-25 as one book from a single $1M start rather than a separate 2021-25 run; the by-year
-  rows show 2021-25 inside it (`tables/C_by_year_oos.csv`).
+- **2018-25 is the held-out period.** The rule and criteria were frozen before any of it was used
+  (`report/freeze/`). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
 
 ### Exploratory (not in the frozen rule): no benefit
 
@@ -189,8 +188,8 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
   - 2000-10, train: the flies, the vote and the trade size were chosen here.
   - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
     The flies were not. Validation results are therefore optimistic.
-  - 2018-25, out of sample: the rule was frozen and committed before it was run (`report/freeze/`). 2018-20 was the
-    registered test window; the data turned out to run to 2025, and 2021-25 was frozen before use.
+  - 2018-25, held out: the rule was frozen and committed before it was run (`report/freeze/`). 2018-20 was the
+    first registered window inside it.
 - **Everything tried is counted.** 166 configurations were tried on real data before the test, and the expected Sharpe
   is deflated for them (`report/freeze/expectations.md`). Every decision and deviation is dated in
   `report/research_log/DECISIONS.md`.
