@@ -1,3 +1,0 @@
-period,sharpe_diff,ci_lo,ci_hi
-train,0.199,0.019,0.374
-test,-0.112,-0.402,0.151

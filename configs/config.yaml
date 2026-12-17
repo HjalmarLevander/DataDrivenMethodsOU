@@ -25,43 +25,36 @@ data:
   dev: ["2010-01-01", "2017-12-31"]
   val: ["2018-01-01", "2020-12-31"]
   test: ["2021-01-01", "2025-12-31"]
-# --- futures butterflies (part C of 04_extend.py; src/project/futures/)
+# --- futures butterflies (scripts/04_extend.py parts C-H; src/project/futures/)
 flies:
-  periods:                        # a fly-year belongs to the period its front leg expires in
-    train: ["1999-12-31", "2010-12-31"]
-    test: ["2010-12-31", "2017-12-31"]
-    oos: ["2017-12-31", "2020-12-31"]
-  select:                         # AR(1) pre-filter (futures/select.py)
-    end: "2010-12-31"             # contract years scored: expiring <= end (2017-12-31 = the "rule B" list, used for 2018-20)
+  select:                         # which butterflies may trade (futures/select.py): AR(1) test against random walks
+    end: "2010-12-31"             # 2000-17 trading: scored on contract years expiring <= 2010 (training data only)
     candidates_end: "2010-12-31"  # candidate flies: >= 3 contract years expiring <= this date (189 flies)
     p_max: 0.001
     nrep: 200                     # random-walk paths per fly for the p-value
     file: data/processed/flies_selected.csv
-    oos_end: "2017-12-31"         # for 2018-25 runs: the same test on contract years up to 2017 (as registered)
+    oos_end: "2017-12-31"         # 2018-25 trading: the same test on contract years up to 2017 (frozen before 2018)
     oos_file: data/processed/flies_selected_2017.csv
-    mode: fixed                   # fixed: the lists above.  annual (post hoc): re-select each Jan 1 on data <= Y-1
-    annual_dir: data/processed/flies_annual
   posterior:
     draws: 500                    # MH chains kept through the contract year = posterior draws per decision
     prior_n: 250                  # earlier contract years count as this many sessions
     start: 20                     # first decision: this many sessions into the fly-year
     last: -41                     # no decision when the next session is closer than 41 sessions to expiry
   rule:
-    vote: 0.5                     # MCMC: share of draws beyond Bertram's band
-    k: 1.0                        # MLE: |X - mu| >= k x band
-    keep: 0.8                     # fill only if >= 80% of the signal-day edge is still there
-    delta: 0.5                    # slippage allowance in the band (ticks per contract per side)
-    cap: null                     # max sessions in a trade (null = none)
-    stop: null                    # exit if X moves against the trade by stop x its distance to mu at the fill (null = none)
+    vote: 0.5                     # MCMC: trade if >= 50% of draws put X beyond Bertram's band (chosen on 2000-10)
+    k: 1.0                        # MLE: trade if |X - mu| >= k x band
+    keep: 0.8                     # fill only if >= 80% of the signal-day edge is still there (chosen on 2011-17)
+    delta: 0.5                    # slippage allowance in the band, ticks per contract per side (chosen on 2011-17)
+    cap: null                     # max sessions in a trade (null = none; chosen on 2011-17)
+    stop: null                    # exploratory: exit once X moves against the trade by stop x its distance to mu
   book:
     capital: 1000000
-    lev: 10.0                     # max gross notional of all legs / equity: the book is built at this cap.
-                                  # --lev L multiplies every position by L / 10 (Sharpe unchanged).
-    W: 0.05                       # target notional per trade, share of the max book
+    lev: 10.0                     # max gross notional / equity the book is built at; report.lev rescales it
+    W: 0.05                       # notional per trade, share of the full book
     part: 0.10                    # <= 10% of the thinnest leg's 20-session median volume
     lots: nearest                 # nearest | fractional
-    size: notional                # post hoc: notional (W above) | risk: same typical daily $ move per trade | cap: notional, cut to it
-    risk: null                    # that daily move (60-session sd of the fly's daily change x lots), share of equity
+    size: notional                # notional (W above) | exploratory: risk (same typical daily $ move per trade)
+    risk: null                    # with size risk: that daily move, share of equity
   cost:
     per_side: 0.00025             # 2.5 bp of each leg's notional per side
     slip_ticks: 0.0               # extra slippage charged (ticks per contract per side)
@@ -75,3 +68,14 @@ flies:
     gross_pct: {rate: 0.10, init_mult: 1.0}     # maintenance = rate x gross notional
     span: {mult: 1.0, init_mult: 1.1}           # maintenance per lot = mult x point value x scanning range
     scan: {q: 0.99, h: 2, win: 250}             # scanning range: q-quantile of |X_t - X_(t-h)|, trailing win moves
+# --- what scripts/04_extend.py reports (the slides); changes no trading decision
+report:
+  lev: 40                         # results shown at 40x: the 10x book with every position x 4. Only scales return and
+                                  # drawdown (about 10% volatility a year); Sharpe, t and the trades do not change
+  periods: {train: [2000, 2010], validation: [2011, 2017], oos: [2018, 2025], registered: [2018, 2020]}
+  votes: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]      # part D, 2000-10 only
+  sizes: [0.025, 0.0333, 0.05, 0.075, 0.1, 0.2]   # part D, 2000-10 only: W
+  ticks: [0, 1, 2, 3]                             # part E: extra slippage, ticks per contract per side
+  stop: 2.0                                       # part H (exploratory): stop at 2x the distance to mu
+  sizing: {years: [2023, 2024], risk: 0.0013}     # part H (exploratory): equal-risk sizing over the cocoa drawdown
+  bootstrap: {block: 21, n: 2000, seed: 0}        # Sharpe intervals: 21-day blocks, 90%

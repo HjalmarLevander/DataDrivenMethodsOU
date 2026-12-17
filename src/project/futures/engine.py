@@ -1,26 +1,22 @@
-"""Day-by-day trading engine for the butterfly strategy: a $ book over many flies, one MCMC posterior per fly
-(or, with method="mle", the same rule on the single AR(1) MLE: the band at the point estimate, all-or-nothing vote;
-or, post hoc, method="mleb": the MLE of MCMC's model, with beta, so the band is s x r^beta as for each draw).
+"""Day-by-day trading engine for the butterfly book: one posterior per fly-year, one $ book over all of them.
 
-Each fly (one contract year of one butterfly) only ever sees the prices pushed to it, one close at a time; the only
-forward information is the exchange calendar (days to expiry, whether a next session exists).  Each close, in order:
-  1. book: mark open positions to today's settlement; close those due today (target hit yesterday, cap, or expiry);
-     then margin_step(): if equity < maintenance margin, cut every position pro rata until equity covers initial margin;
-  2. book: fill yesterday's signals if today's edge is >= keep x the signal-day edge.  Size = min(W x lev x equity,
-     leverage room, margin room), each net of the entry cost; cut to `part` of the thinnest leg's 20-day median
-     volume; whole lots if lots = nearest.  Half the round-trip cost is paid now, half at the exit;
-  3. each fly: add today's close to its posterior, and if it may trade tomorrow take Bertram's band per draw (cost +
-     delta ticks of slippage per contract per side) and signal if >= vote of the draws put X beyond it.  The target
-     mu (median draw) is frozen at the signal.
-Sizing (book.size, post hoc): notional (above, the default) | risk: lots = risk x equity / (60-session standard deviation
-of the fly's daily change up to the signal close, $ per lot), so every trade has the same typical daily $ move | cap:
-the notional size, cut to that when it is larger.  Leverage, margin and volume limits apply as before.
-Exit: X back at mu (checked at a close, traded at the next), cap sessions (null = no cap), a stop (X moved against
-the trade by stop x its distance to mu at the fill; null = no stop), or the last session kept.
-Usage:  python -m project.futures.engine --start 2013 --end 2015 [--method mcmc] [--lev 40] [--vote 0.6 ...]
-   or:  from project.futures.engine import run;  run(2013, 2015, method="mcmc", lev=40)
-Unset settings come from configs/config.yaml (section flies).  Prints the risk report and saves a figure (equity,
-drawdown, leverage, margin) to results/extension/figures/run_<years>.png.
+method  mcmc  the MCMC posterior (futures/mcmc.py): Bertram's band for each of 500 draws, trade if >= vote of them agree
+        mle   the maximum-likelihood fit of the same running-vol model (beta fitted): one band, trade if |X - mu| >= k band
+        mle0  plain AR(1) maximum likelihood (beta = 0): constant-volatility OU, the benchmark registered before 2018
+Each fly-year only ever sees the prices pushed to it, one close at a time; the only forward information is the exchange
+calendar (days to expiry, whether a next session exists).  Each close, in order:
+  1. mark open positions to today's settlement; close those due today (target hit yesterday, stop, or expiry); then
+     margin_step(): if equity < maintenance margin, cut every position pro rata until equity covers initial margin;
+  2. fill yesterday's signals if today's edge is >= keep x the signal-day edge.  Size = W x lev x equity, cut to the
+     leverage and margin room and to `part` of the thinnest leg's volume; whole lots.  Half the cost is paid now;
+  3. each fly adds today's close to its posterior and, if it may trade tomorrow, signals; the target mu is frozen.
+Exit: X back at mu (checked at a close, traded at the next), or the last session kept.  Exploratory, off by default:
+rule.stop (exit once X moved against the trade by stop x its distance to mu) and book.size = risk (equal daily $ risk).
+
+Run it:  python -m project.futures.engine --start 2018 --end 2025 [--method mcmc,mle] [--lev 40] [--set vote=0.6 slip=1]
+   or:   from project.futures.engine import run;  run(2018, 2025, methods=("mcmc",), lev=40)
+Settings not given come from configs/config.yaml (section flies).  Prints the risk report, the results and the results
+by year, and saves a figure (equity, drawdown, leverage, margin) to results/extension/figures/run_<years>.png.
 """
 import argparse
 from dataclasses import dataclass
@@ -50,7 +46,7 @@ def mle_ar1(S, N):
 
 def mle_beta(W, N, L):
     """MLE of the running-vol model MCMC uses, X_t - mu = phi (X_{t-1} - mu) + sd_d r_{t-1}^beta eps, with beta
-    profiled over GRID (post hoc).  For a fixed beta the likelihood is a weighted AR(1) regression (weights r^(-2 beta),
+    profiled over GRID.  For a fixed beta the likelihood is a weighted AR(1) regression (weights r^(-2 beta),
     the sums W[j]): mle_ar1's formulas with n the sum of weights give phi, c and sd_d^2 = weighted RSS / N, and the
     profile log-likelihood is -(N log(2 pi sd_d^2) + 2 beta L + N) / 2, L = sum of log r.  No prior on beta.
     (kappa, stationary sd, mu, beta) at the best beta, or None if that fit is not mean reverting."""
@@ -93,7 +89,7 @@ class Fly:
         self.slip_c = 2 * R["delta"] * 4 * cfg["cost"]["tick"][g["tk"]] / g["pv"]
         self.cost, self.start, self.last = cfg["cost"]["per_side"], P["start"], P["last"]
         self.method, self.vote, self.k = method, R["vote"], R["k"]
-        self.t, self.x, self.r, self.pending, self.raw = -1, None, None, None, None
+        self.t, self.x, self.r, self.pending = -1, None, None, None
 
     def close(self, y1, y2, dte_next, ok, trade_ok):
         """Today's settlement.  dte_next: sessions-to-expiry of the next session (None if today is the last)."""
@@ -102,20 +98,20 @@ class Fly:
         if self.t > 0:
             self.post.add(self.x, x, self.r)
         self.x, self.r, self.gross = x, r, (abs(y1) + abs(y2)) * self.pv
-        self.pending, self.raw = None, None
+        self.pending = None
         if self.t < self.start or dte_next is None or dte_next > self.last or not ok:
             return
         c = 2 * self.cost * (abs(y1) + abs(y2))
         ce = c + self.slip_c
-        if self.method in ("mle", "mleb"):
+        if self.method in ("mle", "mle0"):
             if self.method == "mle":
-                est = mle_ar1(self.post.W[int(np.argmin(np.abs(GRID)))], self.post.N)
-            else:
                 est = mle_beta(self.post.W, self.post.N, self.post.L)
+            else:
+                est = mle_ar1(self.post.W[int(np.argmin(np.abs(GRID)))], self.post.N)
             if est is None or not trade_ok:
                 return
             k, s, mu = est[:3]
-            if self.method == "mleb":
+            if self.method == "mle":
                 s = s * r ** est[3]                                  # today's band, as for each MCMC draw
             z = (x - mu) / m_star(s, ce)
             side = -1 if z >= self.k else (1 if z <= -self.k else 0)
@@ -124,7 +120,6 @@ class Fly:
             return
         k, s, mu, beta = self.post.draws(self.rng)
         st = s * r ** beta
-        self.raw = (k, st, mu)
         z = (x - mu) / m_star(st, ce)
         vs, vl = np.mean(z >= 1), np.mean(z <= -1)
         side = -1 if vs >= vl else 1
@@ -168,19 +163,17 @@ def margin_step(book, maint_per_lot, init_mult):
         book.equity -= c
         book.marks.append((book.day, p.fly.name, book.G[p.fly.i]["date"][p.f], -c))
     book.calls.append((book.day, m / (book.equity + (1 - f) * C), 1 - f))
-    book._say(1, book.day, f"MARGIN CALL  equity ${book.equity / 1e6:.3f}M < maintenance ${m / 1e6:.3f}M"
-                           f"  -> cut every position by {1 - f:.1%}")
     return paid
 
 
 class Engine:
-    def __init__(self, G, lo, hi, method="mcmc", cfg=None, verbose=0, progress=False):
+    def __init__(self, G, lo, hi, method="mcmc", cfg=None, progress=False):
         cfg = cfg or config()["flies"]
         self.G, self.lo, self.hi, self.cfg = G, lo, hi, cfg
         b, R, M = cfg["book"], cfg["rule"], cfg["margin"]
         self.lev, self.W, self.part, self.lot_rule = b["lev"], b["W"], b["part"], b["lots"]
-        self.size, self.risk = b.get("size", "notional"), b.get("risk")
-        self.keep, self.cap, self.stop = R["keep"], R["cap"], R.get("stop")
+        self.size, self.risk = b["size"], b["risk"]
+        self.keep, self.cap, self.stop = R["keep"], R["cap"], R["stop"]
         self.slip, self.tick = cfg["cost"]["slip_ticks"], cfg["cost"]["tick"]
         self.capital = self.equity = float(b["capital"])
         self.model = M["model"]
@@ -191,15 +184,8 @@ class Engine:
         self.gross = [(np.abs(g["y1"]) + np.abs(g["y2"])) * g["pv"] for g in G]
         self.open, self.busy, self.log, self.trades, self.calls = {}, {}, [], [], []
         self.marks = []                  # (date, fly, entry date, $): each position's P&L that day, costs included
-        self.keep_draws, self.draws = set(), {}
-        self.verbose, self.day, self.progress = verbose, None, progress
+        self.day, self.progress = None, progress
         self.scale, self.shown = 1.0, self.capital      # run(lev=...): the progress line shows the book x scale
-
-    @classmethod
-    def for_period(cls, period, method="mcmc", cfg=None, markets=None, verbose=0):
-        from . import universe as U
-        cfg = cfg or config()["flies"]
-        return cls(*U.load(period, cfg, markets), method=method, cfg=cfg, verbose=verbose)
 
     def gross_open(self, today):
         """Open gross notional at today's prices (a fly with no quote today: at its fill-day price)."""
@@ -271,7 +257,6 @@ class Engine:
                                         "bp": p.pnl / p.notional * 1e4 if p.notional else np.nan, "lots": p.lots,
                                         "hold": t - p.f, "why": why, "pnl": p.pnl, "worst": p.worst, "worst_day": p.worst_day,
                                         "target_lots": p.target})
-                self._say(1, day, f"EXIT  {why:6s} {fl.name:22s} held {t - p.f:3d}d  P&L {p.pnl:+10,.0f}")
             elif p.exit_at < 0 and t > p.f:
                 x0 = g["y1"][p.f] - g["y2"][p.f]                         # the fly at the fill
                 if p.sig.side * (x - p.sig.mu) >= 0 or (self.cap and t - p.f >= self.cap):
@@ -301,11 +286,11 @@ class Engine:
                 room = min(max(free, 0) / (fl.gross + self.lev * c1),
                            max(mfree, 0) / (self.init_mult * self.maint_lot(fl.i, t) + c1) if self.model != "none" else np.inf)
                 lots = min(want / fl.gross, room)
-                if self.size != "notional":
+                if self.size == "risk":
                     x = g["y1"][max(sig.t - 60, 0):sig.t + 1] - g["y2"][max(sig.t - 60, 0):sig.t + 1]
                     sd = np.std(np.diff(x), ddof=1) * fl.pv            # $ one lot moves on a typical day
                     by_risk = self.risk * eq0 / sd if sd > 0 else 0.0
-                    lots = min(by_risk, room) if self.size == "risk" else min(lots, by_risk)
+                    lots = min(by_risk, room)
                 lots = min(lots, self.part * capv) if np.isfinite(capv) else 0.0
                 target = lots
                 if self.lot_rule == "nearest" and lots > 0:
@@ -322,80 +307,20 @@ class Engine:
                 self.equity -= lots * c1
                 pnl -= lots * c1
                 self.marks.append((day, fl.name, g["date"][t], -lots * c1))
-                self._say(1, day, f"OPEN  {'long ' if sig.side > 0 else 'short'}  {fl.name:22s} ${lots * fl.gross / 1e6:5.2f}M"
-                                  f"  vote {sig.vote:.0%}  hl {sig.hl:5.1f}d  edge kept {e1 / sig.edge0:.0%}")
         # 3. each fly learns today's close and may signal for tomorrow
         for i, t in today.items():
             g, fl = self.G[i], self.flies[i]
-            trade_ok = self.lo < day <= self.hi and ("listed" not in g or g["listed"][t])   # annual mode: year t's list
+            trade_ok = self.lo < day <= self.hi
             fl.close(g["y1"][t], g["y2"][t], g["dte"][t + 1] if t + 1 < fl.n else None, g["ok"][t], trade_ok)
-            if fl.raw is not None and (fl.name, day) in self.keep_draws:
-                self.draws[(fl.name, day)] = fl.raw
         if book:
             self.shown *= 1 + self.scale * (self.equity / eq_prev - 1)  # = engine.scaled's equity, day by day
             self.log.append((day, self.equity, pnl, len(self.open), self.gross_open(today), self.maint(today)))
-
-    def _say(self, level, day, msg):
-        if self.verbose >= level:
-            print(f"{str(day)[:10]}  {msg}")
-
-
-def posterior_draws(period, keys, cfg=None, markets=None):
-    """Raw MCMC draws (kappa, s_t, mu) on chosen decision days, keys = [(fly name, np.datetime64 day)], for the funnel
-    figure.  Read only: the run is the ordinary MCMC run."""
-    e = Engine.for_period(period, "mcmc", cfg, markets)
-    e.keep_draws = set(keys)
-    e.run()
-    return e.draws
 
 
 def returns(L, capital, hi):
     """Daily book returns over the period (the wind-down after its last day is dropped)."""
     L = L[L.index <= hi].set_index(pd.to_datetime(L.index[L.index <= hi]))
     return L, L.equity.pct_change().fillna(L.equity.iloc[0] / capital - 1)
-
-
-# --------------------------------------------------------------------------------------------- one call: run(start, end)
-SETTINGS = {"capital": ("book", "capital"), "W": ("book", "W"), "part": ("book", "part"),
-            "lots": ("book", "lots"), "vote": ("rule", "vote"), "k": ("rule", "k"), "keep": ("rule", "keep"),
-            "cap": ("rule", "cap"), "stop": ("rule", "stop"), "delta": ("rule", "delta"), "cost": ("cost", "per_side"),
-            "slip": ("cost", "slip_ticks"), "margin": ("margin", "model"), "draws": ("posterior", "draws"),
-            "select": ("select", "mode"), "size": ("book", "size"), "risk": ("book", "risk")}
-
-
-def bar(what, n, N, text=""):
-    """One progress line, redrawn in place (on stderr, so it never mixes with the printed results)."""
-    import sys
-    k = int(24 * n / max(N, 1))
-    sys.stderr.write(f"\r  {what:16s} [{'#' * k}{'.' * (24 - k)}] {100 * n / max(N, 1):3.0f}%  {text:75.75s}")
-    if n >= N:
-        sys.stderr.write("\n")
-    sys.stderr.flush()
-
-
-def table(out, label):
-    """The results of a run as one table, one column per book."""
-    rows = [("trades", "{trades:d}"), ("Sharpe", "{sharpe:.2f}"), ("return / yr", "{ret_yr:.1%}"),
-            ("max drawdown", "{max_dd:.1%}"), ("avg gross leverage", "{avg_gross:.1f}x"),
-            ("peak gross leverage", "{peak_gross:.1f}x"), ("peak margin used", "{peak_margin:.1%}"),
-            ("margin calls", "{calls:d}"), ("t (daily mean)", "{t:.2f}"), ("HAC t (daily mean)", "{hac_t:.2f}"), ("bp / trade", "{bp_trade:.1f}"),
-            ("win rate", "{win:.0%}"), ("final equity", "${final:,.0f}")]
-    books = list(out)
-    w = 34 + 14 * len(books)
-    lines = ["", "=" * w, f"  {'RESULTS  ' + label:32s}" + "".join(f"{m.upper():>14s}" for m in books), "-" * w]
-    for name, f in rows:
-        lines.append(f"  {name:32s}" + "".join(f"{f.format(**out[m]['summary']):>14s}" for m in books))
-    lines.append("=" * w)
-    print("\n".join(lines))
-
-
-def yearly_text(Y):
-    """The per-year table, formatted for the terminal."""
-    head = f"  {'year':>6s} {'trades':>7s} {'return':>8s} {'Sharpe':>7s} {'Sortino':>8s} {'max DD':>7s} {'Calmar':>7s}" \
-           f" {'t':>6s} {'HAC t':>6s} {'win':>5s}"
-    rows = [f"  {y!s:>6s} {r.trades:7.0f} {r['return']:8.1%} {r.sharpe:7.2f} {r.sortino:8.2f} {r.max_dd:7.1%}"
-            f" {r.calmar:7.2f} {r.t:6.2f} {r.hac_t:6.2f} {r.win:5.0%}" for y, r in Y.iterrows()]
-    return "\n".join([head] + rows[:-1] + ["  " + "-" * (len(head) - 2), rows[-1]])
 
 
 def scaled(L, T, r, scale, capital, P):
@@ -421,120 +346,128 @@ def scaled(L, T, r, scale, capital, P):
     return out, T, r, P
 
 
-def run(start=2011, end=2017, method="both", markets=None, plot=True, save=None, verbose=0, period=None, lev=None,
-        **settings):
-    """Run the $ book on the fly-years expiring in [start, end] (years, 2000-2025) and print the risk report.
-    method: mcmc | mle | both | mleb (post hoc: the MLE with beta).  settings: any of SETTINGS (e.g. vote=0.6, slip=1); the rest from the config.
-    period: train | test | oos instead of start/end.  lev: maximum gross leverage.  The book is built at its fixed
-    cap (book.lev, 10x) and every position is then multiplied by lev / 10, so Sharpe does not depend on lev.
-    risk (with size risk or cap) is read at lev: 0.0013 with lev=40 is 0.13% of the 40x book's equity per trade per day.
-    Returns {method: {"summary", "daily", "trades"}}."""
-    import copy
-    import time
+# --------------------------------------------------------------------------------- one call: run(start, end)
+SETTINGS = {"capital": ("book", "capital"), "W": ("book", "W"), "part": ("book", "part"), "lots": ("book", "lots"),
+            "size": ("book", "size"), "risk": ("book", "risk"), "vote": ("rule", "vote"), "k": ("rule", "k"),
+            "keep": ("rule", "keep"), "delta": ("rule", "delta"), "cap": ("rule", "cap"), "stop": ("rule", "stop"),
+            "cost": ("cost", "per_side"), "slip": ("cost", "slip_ticks"), "margin": ("margin", "model"),
+            "draws": ("posterior", "draws")}
+METHODS = ("mcmc", "mle", "mle0")
+SUMMARY = (("trades", "{trades:d}"), ("Sharpe", "{sharpe:.2f}"), ("return / yr", "{ret_yr:.1%}"),
+           ("max drawdown", "{max_dd:.1%}"), ("avg gross leverage", "{avg_gross:.1f}x"),
+           ("peak margin used", "{peak_margin:.1%}"), ("margin calls", "{calls:d}"), ("HAC t (daily mean)", "{hac_t:.2f}"),
+           ("bp / trade", "{bp_trade:.1f}"), ("win rate", "{win:.0%}"), ("final equity", "${final:,.0f}"))
 
-    from project import paths
-    from project.plotting import book_run
+
+def bar(what, n, N, text=""):
+    """One progress line, redrawn in place (on stderr, so it never mixes with the printed results)."""
+    import sys
+    k = int(24 * n / max(N, 1))
+    sys.stderr.write(f"\r  {what:16s} [{'#' * k}{'.' * (24 - k)}] {100 * n / max(N, 1):3.0f}%  {text:75.75s}")
+    if n >= N:
+        sys.stderr.write("\n")
+    sys.stderr.flush()
+
+
+def config_with(settings):
+    """The flies config with the given settings (names in SETTINGS) changed."""
+    import copy
     cfg = copy.deepcopy(config()["flies"])
     for key, v in settings.items():
         if key not in SETTINGS:
             raise SystemExit(f"unknown setting {key!r}; choose from {', '.join(SETTINGS)}")
         sec, name = SETTINGS[key]
         cfg[sec][name] = v
-    if period:
-        lo, hi = cfg["periods"][period]
-        label, yr0 = f"{period} {int(lo[:4]) + 1}-{hi[:4]}", int(lo[:4]) + 1
-    else:
-        start, end = int(start), int(end)
-        if not 2000 <= start <= end <= 2025:
-            raise SystemExit("years must satisfy 2000 <= start <= end <= 2025 (2026 contract years are incomplete)")
-        if start <= 2017 < end:
-            raise SystemExit("a run cannot span 2017 and 2018 (each side has its own fly list): end <= 2017 or start >= 2018")
-        period, label = (f"{start - 1}-12-31", f"{end}-12-31"), f"{start}" if start == end else f"{start}-{end}"
-        yr0 = start
-    b, r = cfg["book"], cfg["rule"]
+    return cfg
+
+
+def run(start, end, methods=("mcmc", "mle"), lev=None, plot=True, **settings):
+    """Run the books on the fly-years expiring in start..end (years, 2000-2025; a run cannot span 2017 and 2018) and
+    print the risk report, the results and the results by year.  methods: any of METHODS.  settings: any of SETTINGS
+    (e.g. vote=0.6, slip=1); the rest from the config.  lev: the book is built at book.lev (10x) and every position is
+    then multiplied by lev / 10, so the Sharpe ratio does not depend on lev.
+    Returns {method: {"summary", "daily", "trades", "positions", "calls"}}."""
+    import time
+
+    from project import paths
+    from project.plotting import book_run
+
+    from . import universe as U
+    cfg = config_with(settings)
+    if not 2000 <= start <= end <= 2025:
+        raise SystemExit("years must satisfy 2000 <= start <= end <= 2025 (2026 contract years are incomplete)")
+    b = cfg["book"]
     lev = float(lev or b["lev"])
     scale = lev / b["lev"]
-    if b.get("size", "notional") != "notional":
-        if b["size"] not in ("risk", "cap") or not b.get("risk") or not 0 < b["risk"] < 1:
-            raise SystemExit("size risk|cap needs risk, a share of equity per trade per day, e.g. --risk 0.0013")
-        print(f"sizing: {b['size']}, a trade's typical daily move {'=' if b['size'] == 'risk' else '<='} "
-              f"{b['risk']:.3%} of equity at {lev:g}x")
-        b["risk"] /= scale                 # the same trades in the 10x book that is built and then scaled
-    print(f"\nButterfly book  {label}  |  {method.upper()}  |  ${b['capital']:,.0f}, max leverage {lev:g}x, vote {r['vote']:g},"
-          f" keep {r['keep']:g}, margin {cfg['margin']['model']}, +{cfg['cost']['slip_ticks']:g} tick"
-          + (f"  (every position x {scale:g} of the {b['lev']:g}x book)" if scale != 1 else ""))
-    if yr0 <= 2010:
-        print("note: years up to 2010 are in sample: the flies were selected on 2000-10")
-    if yr0 >= 2018:
-        print("note: out-of-sample years: 2018-20 is the registered test, 2021-25 the second holdout "
-              "(report/freeze/holdout_2021-25.md); the rule is frozen")
-    from . import universe as U
-    out, R, reports, t0 = {}, {}, {}, time.time()
-    books = ("mcmc", "mle") if method == "both" else (method,)
-    steps = len(books) + 1
-    print(f"\n{steps} steps: load the data, then simulate {' and '.join(m.upper() for m in books)} day by day "
-          f"(starting up to 2 years early: each fly first fits its posterior; trades only from {yr0})\n", flush=True)
-    data = U.load(period, cfg, markets, lambda n, N, tk: bar(f"[1/{steps}] loading", n, N, f"{n}/{N} markets  {tk}"))
-    for k, m in enumerate(books, 2):
-        e = Engine(*data, method=m, cfg=cfg, verbose=verbose, progress=f"[{k}/{steps}] {m.upper()}")
+    if b["size"] == "risk":
+        if not b["risk"] or not 0 < b["risk"] < 1:
+            raise SystemExit("size risk needs risk, a share of equity per trade per day, e.g. --set size=risk risk=0.0013")
+        b["risk"] /= scale                 # read at lev: the same trades in the 10x book that is built and then scaled
+    label = f"{start}" if start == end else f"{start}-{end}"
+    print(f"\nButterfly book {label} | {', '.join(m.upper() for m in methods)} | ${b['capital']:,.0f}, max leverage "
+          f"{lev:g}x | " + ", ".join(f"{k} {v}" for k, v in settings.items()))
+    if start <= 2010:
+        print("note: years up to 2010 are in sample (the flies were selected on 2000-10)")
+    out, t0 = {}, time.time()
+    steps = len(methods) + 1
+    data = U.load(f"{start - 1}-12-31", f"{end}-12-31", cfg,
+                  lambda n, N, tk: bar(f"[1/{steps}] loading", n, N, f"{n}/{N} markets  {tk}"))
+    for k, m in enumerate(methods, 2):
+        e = Engine(*data, method=m, cfg=cfg, progress=f"[{k}/{steps}] {m.upper()}")
         e.scale = scale
         L, T = e.run()
         P = pd.DataFrame(e.marks, columns=["date", "fly", "entry", "pnl"])
-        L, R[m] = returns(L, e.capital, e.hi)
+        L, r = returns(L, e.capital, e.hi)
         if scale != 1:
-            L, T, R[m], P = scaled(L, T, R[m], scale, e.capital, P)
-        s = E.book_summary(L, T, R[m], e.calls)
-        reports[m] = (L, T, e.calls)
+            L, T, r, P = scaled(L, T, r, scale, e.capital, P)
+        s = E.book_summary(L, T, r, e.calls)
         s["final"] = L.equity.iloc[-1]
-        out[m] = {"summary": s, "daily": L, "trades": T, "yearly": E.yearly(L, T, R[m]), "calls": e.calls,
-                  "positions": P}
-        if save:
-            T.to_csv(f"{save}_{m}_trades.csv", index=False)
-            L.to_csv(f"{save}_{m}_daily.csv")
-            out[m]["yearly"].to_csv(f"{save}_{m}_yearly.csv")
-    for m, (L, T, calls) in reports.items():
-        print(f"\n--- risk report, {m.upper()} " + "-" * 40)
-        E.risk_report(L, T, calls, cfg["margin"]["model"])
-        E.significance(R[m], T)
-    table(out, label)
+        out[m] = {"summary": s, "daily": L, "trades": T, "positions": P, "calls": e.calls, "returns": r}
     for m, o in out.items():
-        print(f"\n  {m.upper()} by year (trades counted in the year they close)")
-        print(yearly_text(o["yearly"]))
-    if len(R) == 2:
-        d, lo, hi = E.paired_sharpe(R["mcmc"], R["mle"])
-        print(f"  MCMC - MLE Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (paired 21-day block bootstrap)")
+        print(f"\n--- risk report, {m.upper()} " + "-" * 40)
+        E.risk_report(o["daily"], o["trades"], o["calls"], cfg["margin"]["model"])
+    w = 34 + 14 * len(out)
+    print("\n" + "=" * w + f"\n  {'RESULTS ' + label:32s}" + "".join(f"{m.upper():>14s}" for m in out) + "\n" + "-" * w)
+    for name, f in SUMMARY:
+        print(f"  {name:32s}" + "".join(f"{f.format(**o['summary']):>14s}" for o in out.values()))
+    print("=" * w)
+    for m, o in out.items():
+        Y = E.yearly(o["daily"], o["trades"], o["returns"])
+        print(f"\n  {m.upper()} by year (trades counted in the year they close)\n"
+              + Y[["trades", "return", "sharpe", "max_dd", "hac_t", "win"]].to_string(float_format="{:.3f}".format))
+    if "mcmc" in out:
+        for m in [m for m in out if m != "mcmc"]:
+            d, lo, hi = E.paired_sharpe(out["mcmc"]["returns"], out[m]["returns"])
+            print(f"  MCMC - {m.upper()} Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (paired 21-day block bootstrap)")
     print(f"  time {time.time() - t0:.0f} s")
     if plot:
         paths.ensure()
-        f = paths.EXT_F / f"run_{label.split()[0]}.png" if plot is True else plot
-        book_run({m: o["daily"] for m, o in out.items()}, f"{label}: max leverage {lev:g}x, vote {r['vote']:g}, "
-                 f"keep {r['keep']:g}, margin {cfg['margin']['model']}, +{cfg['cost']['slip_ticks']:g} tick", f)
-        print(f"  figure: {f}")
+        f = paths.EXT_F / f"run_{label}.png"
+        book_run({m: o["daily"] for m, o in out.items()}, f"{label}: max leverage {lev:g}x", f)
+        print(f"  figure: {f.relative_to(paths.ROOT)}")
     return out
 
 
 def main():
-    a = argparse.ArgumentParser(description="Run the butterfly book. Unset settings come from configs/config.yaml (flies).")
-    a.add_argument("--start", type=int, default=2011, help="first year (fly-years expiring from Jan 1); default 2011")
-    a.add_argument("--end", type=int, default=2017, help="last year, <= 2025; default 2017")
-    a.add_argument("--period", default=None, choices=("train", "test", "oos"), help="a preset period instead of the years")
-    a.add_argument("--method", default="both", choices=("mcmc", "mle", "both", "mleb"))
-    a.add_argument("--markets", default=None, help="comma list, e.g. LE,HE,GF (default: all selected flies)")
-    for key, (sec, name) in SETTINGS.items():
-        a.add_argument(f"--{key}", default=None, type=str if key in ("lots", "margin", "select", "size") else float,
-                       help=f"overrides {sec}.{name}")
-    a.add_argument("--lev", type=float, default=None,
-                   help="maximum gross leverage (default 10): every position x lev/10, so Sharpe is unchanged")
-    a.add_argument("--save", default=None, help="also write SAVE_<method>_{trades,daily}.csv")
-    a.add_argument("--plot", default=None, help="figure path (default results/extension/figures/run_<years>.png)")
-    a.add_argument("-v", "--verbose", type=int, default=0)
-    o = vars(a.parse_args())
-    settings = {k: o.pop(k) for k in SETTINGS if o[k] is not None}
-    for k in ("cap", "draws", "capital"):   # whole numbers; stop stays a float
-        if k in settings:
+    a = argparse.ArgumentParser(description="Run the butterfly book on new years or settings. Settings not given come "
+                                            "from configs/config.yaml (section flies).")
+    a.add_argument("--start", type=int, default=2018, help="first year (fly-years expiring from Jan 1); default 2018")
+    a.add_argument("--end", type=int, default=2025, help="last year, <= 2025; default 2025")
+    a.add_argument("--method", default="mcmc,mle", help=f"comma list of {', '.join(METHODS)}; default mcmc,mle")
+    a.add_argument("--lev", type=float, default=None, help="max gross leverage (default 10); Sharpe does not change")
+    a.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
+                   help=f"change config settings for this run: {', '.join(SETTINGS)}")
+    o = a.parse_args()
+    methods = tuple(o.method.split(","))
+    if set(methods) - set(METHODS):
+        raise SystemExit(f"--method: choose from {', '.join(METHODS)}")
+    settings = {}
+    for kv in o.set:
+        k, _, v = kv.partition("=")
+        settings[k] = None if v in ("null", "none") else v if k in ("lots", "margin", "size") else float(v)
+        if k in ("cap", "draws", "capital") and settings[k] is not None:
             settings[k] = int(settings[k])
-    run(markets=o["markets"] and o["markets"].split(","), plot=o["plot"] or True, **{k: o[k] for k in
-        ("start", "end", "method", "save", "verbose", "period", "lev")}, **settings)
+    run(o.start, o.end, methods, o.lev, **settings)
 
 
 if __name__ == "__main__":

@@ -50,6 +50,13 @@ def stats(pnl, trades):
 
 
 # ---------------------------------------------------------------- the butterfly book (futures/engine.py)
+def annual_return(r):
+    """Compound return per year of daily returns r (the total return if r covers less than a year)."""
+    n = len(r) / 252
+    g = float(np.prod(1 + np.asarray(r, float)))
+    return g ** (1 / n) - 1 if n >= 1 else g - 1
+
+
 def sharpe(r):
     return r.mean() / r.std() * np.sqrt(252)
 
@@ -68,6 +75,16 @@ def _hac(x, lags=21):
     return float(x.mean() / np.sqrt(v / n))
 
 
+def sharpe_ci(r, block=21, n=2000, seed=0):
+    """90% interval of the annualised Sharpe ratio of daily returns r, resampling 21-day blocks (moving block bootstrap,
+    so the autocorrelation of overlapping trades is kept)."""
+    x = np.asarray(r, float)
+    st = np.random.default_rng(seed).integers(0, len(x) - block, (n, len(x) // block))
+    a = x[(st[:, :, None] + np.arange(block)).reshape(n, -1)]
+    s = a.mean(1) / a.std(1) * np.sqrt(252)
+    return float(np.quantile(s, .05)), float(np.quantile(s, .95))
+
+
 def paired_sharpe(x, y, block=21, n=2000, seed=0):
     """Sharpe(x) - Sharpe(y) on common days, with a 90% interval from resampling 21-day blocks of both together."""
     i = x.index.intersection(y.index)
@@ -82,7 +99,7 @@ def book_summary(L, T, r, calls=()):
     """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, plain and HAC t."""
     eq = L.equity
     start = eq.iloc[0] / (1 + r.iloc[0])                          # equity at the close before the first day
-    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": r.mean() * 252,
+    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": annual_return(r),
             "max_dd": -(eq / np.maximum(eq.cummax(), start) - 1).min(),
                 "avg_gross": (L.gross / eq).mean(), "peak_gross": (L.gross / eq).max(), "peak_margin": (L.maint / eq).max(),
                 "calls": len(calls), "t": t_stat(r), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
@@ -93,8 +110,7 @@ def yearly(L, T, r):
     """One row per calendar year, plus "all": trades (by exit), return, Sharpe, Sortino, max drawdown, Calmar, t, HAC t, win.
     Sortino: mean / root-mean-square of the negative daily returns.  Calmar: return per year / max drawdown."""
     def row(rr, eq, t):
-        n = len(rr) / 252
-        ret = (1 + rr).prod() ** (1 / n) - 1 if n >= 1 else (1 + rr).prod() - 1
+        ret = annual_return(rr)
         start = eq.iloc[0] / (1 + rr.iloc[0])                 # equity at the close before the first day
         dd = -(eq / np.maximum(eq.cummax(), start) - 1).min()
         down = np.sqrt(np.mean(np.minimum(rr, 0) ** 2))
@@ -150,3 +166,27 @@ def significance(r, T):
               f"(z {(w - .5) / np.sqrt(.25 / len(T)):.1f} vs 50%)")
     else:
         print()
+
+
+def break_even(ticks, sr):
+    """(ticks at which Sharpe = 0, extrapolated?) by linear interpolation; beyond the last level, from the last two."""
+    t, s = np.asarray(ticks, float), np.asarray(sr, float)
+    for i in range(1, len(t)):
+        if s[i - 1] > 0 >= s[i]:
+            return t[i - 1] + s[i - 1] / (s[i - 1] - s[i]) * (t[i] - t[i - 1]), False
+    if s[-1] > 0 and s[-1] < s[-2]:
+        return t[-1] + s[-1] / (s[-2] - s[-1]) * (t[-1] - t[-2]), True
+    return (np.nan, False) if s[0] > 0 else (0.0, False)
+
+
+def episodes(eq, n=2):
+    """The n deepest drawdowns, one per episode: (peak date, trough date, depth), the peak being the running high."""
+    out, free = [], pd.Series(True, eq.index)
+    dd = eq / eq.cummax() - 1
+    for _ in range(n):
+        tr = dd[free].idxmin()
+        pk = eq[:tr].idxmax()
+        back = eq[tr:][eq[tr:] >= eq[pk]]
+        free[pk:(back.index[0] if len(back) else eq.index[-1])] = False
+        out.append((pk, tr, dd[tr]))
+    return sorted(out)

@@ -15,9 +15,9 @@ def run(G, method, c):
     return L, done
 
 
-@pytest.mark.parametrize("method,stop,size", [("mle", None, "notional"), ("mcmc", None, "notional"),
-                                              ("mle", 1.0, "notional"), ("mle", None, "risk"), ("mle", None, "cap"),
-                                              ("mleb", None, "notional")])
+@pytest.mark.parametrize("method,stop,size", [("mle0", None, "notional"), ("mcmc", None, "notional"),
+                                              ("mle", None, "notional"), ("mle0", 1.0, "notional"),
+                                              ("mle0", None, "risk")])
 def test_future_prices_do_not_change_past_decisions(method, stop, size):
     c = cfg()
     c["posterior"]["draws"] = 64
@@ -50,14 +50,14 @@ def test_stop_exits_a_trade_that_runs_away():
     rng = np.random.default_rng(3)
     x = simulate_ou(220, np.log(2) / 8, 1.5, rng)
     G = [fly(0, x)]
-    _, T0 = Engine(G, *window(G), method="mle", cfg=c).run()
+    _, T0 = Engine(G, *window(G), method="mle0", cfg=c).run()
     assert len(T0) > 0
     first = T0.iloc[0]
     k = int(np.searchsorted(G[0]["date"], np.datetime64(first.entry)))
     x2 = x.copy()
     x2[k + 1:] -= first.side * 50.0                  # the fly runs away from the centre the day after the fill
     G2 = [fly(0, x2)]
-    _, T = Engine(G2, *window(G2), method="mle", cfg=c).run()
+    _, T = Engine(G2, *window(G2), method="mle0", cfg=c).run()
     t = T.iloc[0]
     assert t.why == "stop" and t.hold == 2           # flagged at the close after the jump, closed at the next close
 
@@ -69,7 +69,7 @@ def test_position_log_adds_up_to_days_and_trades():
     c["rule"]["stop"] = 1.0
     rng = np.random.default_rng(5)
     G = [fly(i, simulate_ou(220, np.log(2) / 8, 1.5, rng)) for i in range(3)]
-    e = Engine(G, *window(G), method="mle", cfg=c)
+    e = Engine(G, *window(G), method="mle0", cfg=c)
     L, T = e.run()
     M = pd.DataFrame(e.marks, columns=["date", "fly", "entry", "pnl"])
     assert len(T) > 0
@@ -87,7 +87,7 @@ def sized_book(size, risk, seed=7):
     c["book"].update(lots="fractional", size=size, risk=risk)
     rng = np.random.default_rng(seed)
     G = [fly(i, simulate_ou(220, np.log(2) / 8, 1.5, rng)) for i in range(3)]
-    e = Engine(G, *window(G), method="mle", cfg=c)
+    e = Engine(G, *window(G), method="mle0", cfg=c)
     L, T = e.run()
     by = {g["fly"] + "'12": g for g in G}
     sd, eq = [], []
@@ -108,15 +108,3 @@ def test_risk_sizing_gives_every_trade_the_same_daily_move():
     T, sd, eq = sized_book("risk", 0.0005)
     assert len(T) > 3
     assert np.allclose(T.lots * sd / eq, 0.0005, rtol=1e-9)
-
-
-def test_cap_sizing_only_cuts():
-    """size cap: the smaller of the notional size and the risk size, and the test cuts some trades but not all."""
-    T0, sd0, eq0 = sized_book("notional", None)
-    risk = float(np.median(T0.lots * sd0 / eq0))     # the median trade's daily move: cuts about half of them
-    T, sd, eq = sized_book("cap", risk)
-    assert list(T.fly) == list(T0.fly) and list(T.entry) == list(T0.entry)
-    by_risk = risk * eq / sd
-    notional = T0.lots * eq / eq0                    # the notional size is a share of equity: at this run's equity
-    assert np.allclose(T.lots, np.minimum(notional, by_risk), rtol=1e-9)
-    assert (by_risk < notional).any() and (by_risk > notional).any()

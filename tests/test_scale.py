@@ -69,7 +69,7 @@ def test_progress_equity_is_the_scaled_book():
     from project.models import simulate_ou
     rng = np.random.default_rng(5)
     G = [fly(i, simulate_ou(220, np.log(2) / 8, 1.5, rng)) for i in range(3)]
-    e = Engine(G, *window(G), method="mle", cfg=cfg())
+    e = Engine(G, *window(G), method="mle0", cfg=cfg())
     e.scale = 4.0
     L, T = e.run()
     L, r = returns(L, e.capital, e.hi)

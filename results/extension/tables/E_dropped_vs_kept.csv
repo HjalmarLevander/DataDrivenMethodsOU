@@ -1,9 +1,0 @@
-lev,method,group,trades,pnl,pnl_after_drop,bp,win
-10,mcmc,dropped while open,8,-6688.225,-2897.328,-12.076,0.5
-10,mcmc,kept,340,128676.885,0.0,8.286,0.794
-10,mle,dropped while open,12,-5045.594,-6523.617,-4.936,0.667
-10,mle,kept,478,144194.018,0.0,6.549,0.77
-40,mcmc,dropped while open,8,-30442.335,-22554.653,-11.595,0.375
-40,mcmc,kept,384,336655.867,0.0,4.527,0.732
-40,mle,dropped while open,12,-1876.15,-28736.635,3.369,0.583
-40,mle,kept,547,-49507.485,0.0,-0.54,0.682

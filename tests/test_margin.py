@@ -14,7 +14,7 @@ def filled_book(model, lots, n=40, days=30, shock=None):
     if shock is not None:
         for g in G:
             g["y1"][shock:] += 30.0                          # short flies: X up by 30 = -$30k per lot
-    e = Engine(G, *window(G), method="mle", cfg=c)
+    e = Engine(G, *window(G), method="mle0", cfg=c)
     days_ = G[0]["date"]
     e.step(days_[0])
     for fl in e.flies:                                       # a short signal on every fly, edge 1.0 price unit

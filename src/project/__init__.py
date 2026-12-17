@@ -1,1 +1,1 @@
-"""Replication of Bertram (2010) and an MCMC extension for crack-spread trading thresholds."""
+"""Replication of Bertram (2010), and his optimal bands traded with estimated OU parameters (MCMC vs MLE)."""
