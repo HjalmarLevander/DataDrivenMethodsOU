@@ -19,7 +19,7 @@ Python 3.12.3. Every dependency is pinned in `pyproject.toml`.
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-export PYTHONPATH=/path/to/DataDrivenMethodInFinance
+export PYTHONPATH=/path/to/futspreads
 ```
 
 - `PYTHONPATH`: the folder that **contains** the `futspread/` package (the course repository).
