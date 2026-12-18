@@ -7,9 +7,7 @@ figure numbers follow the 2009 version of the paper (SSRN 1505073).
 
 **Team.** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
-> **The futures part needs the course's `futspread` package and its data.** `futspread` is not on PyPI. Put the folder
-> that contains `futspread/` on `PYTHONPATH` (setup below). Without it, the replication and part A still run. Parts C-H
-> of the extension, everything in the presentation after the replication, need it.
+> **The futures part needs the course's `futspread` package and its data.** This can be found at the following repo: https://github.com/DataDrivenMethods/futspread
 
 ---
 
