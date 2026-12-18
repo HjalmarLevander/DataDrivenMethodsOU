@@ -147,9 +147,7 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
 | **2018-25, out of sample** | **MCMC** | **391** | **0.77 [0.20, 1.39]** | **7.4%** | **20.2%** | **2.16** |
 |  | MLE | 508 | 0.82 [0.26, 1.39] | 7.8% | 15.2% | 2.39 |
 |  | MLE, no β | 533 | 0.61 [0.08, 1.17] | 5.8% | 22.0% | 1.83 |
-| 2018-20, registered test | MCMC | 97 | 0.97 [0.19, 1.78] | 9.1% | 9.3% | 2.05 |
-|  | MLE | 140 | 1.02 [0.17, 1.95] | 11.4% | 9.8% | 1.97 |
-|  | MLE, no β | 148 | 0.86 [0.15, 1.69] | 9.5% | 9.8% | 1.94 |
+
 
 - **The strategy earns out of sample, about half its validation Sharpe.** Profit comes from the trades that revert;
   losses from the few that never do and are closed before expiry. Lean hogs carry much of the profit, and one cocoa
