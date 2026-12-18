@@ -4,7 +4,8 @@ Statistic: pooled within-year Dickey-Fuller t,  dX_t = a_year + b X_{t-1} + e_t,
 One intercept per contract year makes even random walks look mean reverting, so the p-value is not from a table: the
 fly's own nrep random-walk paths (universe.resampled) go through the same regression, p = normal tail of
 (t - null mean) / null sd.  Candidates: flies with >= 3 contract years ending <= candidates_end (2010-12-31: 189 flies).
-Default end = 2010-12-31 (the 2000-10 list); end = 2017-12-31 rescores the same 189 flies: the "rule B" list.
+Default end = 2010-12-31 (the list traded in 2000-17); end = 2017-12-31 rescores the same 189 flies on data up to
+2017 (the list traded in 2018-25).
 """
 import numpy as np
 import pandas as pd
@@ -40,6 +41,7 @@ def score(code, insts, end, nrep):
 
 
 def _ticker(tk, end, cand_end, nrep):
+    """Score the ticker's flies (liquid months fixed on contract years 2005-2017)."""
     info, px = U.contracts(tk), U.prices(tk)
     out = []
     for spec in U.flies(tk, U.liquid(info, px)):

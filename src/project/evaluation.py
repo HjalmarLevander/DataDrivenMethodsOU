@@ -1,5 +1,6 @@
 """Backtest engine (crack spreads, parts A-B) and performance statistics (all parts)."""
 import numpy as np
+import pandas as pd
 
 
 def backtest(x, fits, c, hold=20, stop=4.0, start=0):
@@ -49,8 +50,20 @@ def stats(pnl, trades):
 
 
 # ---------------------------------------------------------------- the butterfly book (futures/engine.py)
+def annual_return(r):
+    """Compound return per year of daily returns r (the total return if r covers less than a year)."""
+    n = len(r) / 252
+    g = float(np.prod(1 + np.asarray(r, float)))
+    return g ** (1 / n) - 1 if n >= 1 else g - 1
+
+
 def sharpe(r):
     return r.mean() / r.std() * np.sqrt(252)
+
+
+def t_stat(r):
+    """Plain t of the mean daily return: mean / (sd / sqrt(n)), i.e. Sharpe x sqrt(years)."""
+    return float(r.mean() / r.std() * np.sqrt(len(r)))
 
 
 def _hac(x, lags=21):
@@ -60,6 +73,16 @@ def _hac(x, lags=21):
     n = len(x)
     v = e @ e / n + 2 * sum((1 - k / (lags + 1)) * (e[k:] @ e[:-k]) / n for k in range(1, lags + 1))
     return float(x.mean() / np.sqrt(v / n))
+
+
+def sharpe_ci(r, block=21, n=2000, seed=0):
+    """90% interval of the annualised Sharpe ratio of daily returns r, resampling 21-day blocks (moving block bootstrap,
+    so the autocorrelation of overlapping trades is kept)."""
+    x = np.asarray(r, float)
+    st = np.random.default_rng(seed).integers(0, len(x) - block, (n, len(x) // block))
+    a = x[(st[:, :, None] + np.arange(block)).reshape(n, -1)]
+    s = a.mean(1) / a.std(1) * np.sqrt(252)
+    return float(np.quantile(s, .05)), float(np.quantile(s, .95))
 
 
 def paired_sharpe(x, y, block=21, n=2000, seed=0):
@@ -73,12 +96,31 @@ def paired_sharpe(x, y, block=21, n=2000, seed=0):
 
 
 def book_summary(L, T, r, calls=()):
-    """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, HAC t."""
+    """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, plain and HAC t."""
     eq = L.equity
-    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": r.mean() * 252, "max_dd": -(eq / eq.cummax() - 1).min(),
+    start = eq.iloc[0] / (1 + r.iloc[0])                          # equity at the close before the first day
+    return {"trades": len(T), "sharpe": sharpe(r), "ret_yr": annual_return(r),
+            "max_dd": -(eq / np.maximum(eq.cummax(), start) - 1).min(),
                 "avg_gross": (L.gross / eq).mean(), "peak_gross": (L.gross / eq).max(), "peak_margin": (L.maint / eq).max(),
-                "calls": len(calls), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
+                "calls": len(calls), "t": t_stat(r), "hac_t": _hac(r.to_numpy()), "bp_trade": T.bp.mean() if len(T) else np.nan,
                 "win": (T.pnl > 0).mean() if len(T) else np.nan}
+
+
+def yearly(L, T, r):
+    """One row per calendar year, plus "all": trades (by exit), return, Sharpe, Sortino, max drawdown, Calmar, t, HAC t, win.
+    Sortino: mean / root-mean-square of the negative daily returns.  Calmar: return per year / max drawdown."""
+    def row(rr, eq, t):
+        ret = annual_return(rr)
+        start = eq.iloc[0] / (1 + rr.iloc[0])                 # equity at the close before the first day
+        dd = -(eq / np.maximum(eq.cummax(), start) - 1).min()
+        down = np.sqrt(np.mean(np.minimum(rr, 0) ** 2))
+        return {"trades": len(t), "return": ret, "sharpe": sharpe(rr), "sortino": rr.mean() / down * np.sqrt(252),
+                "max_dd": dd, "calmar": ret / dd if dd > 0 else np.nan, "t": t_stat(rr), "hac_t": _hac(rr.to_numpy()),
+                "win": (t.pnl > 0).mean() if len(t) else np.nan}
+    yr = pd.to_datetime(T.exit).dt.year if len(T) else pd.Series(dtype=int)
+    rows = {y: row(r[r.index.year == y], L.equity[L.index.year == y], T[yr == y]) for y in sorted(set(r.index.year))}
+    rows["all"] = row(r, L.equity, T)
+    return pd.DataFrame(rows).T.rename_axis("year")
 
 
 def risk_report(L, T, calls=(), model="none"):
@@ -105,7 +147,8 @@ def risk_report(L, T, calls=(), model="none"):
         f"{'wiped out' if m == 0 else f'margin {m:.0%}'}: {1 / (dstar + m):.0f}x" for m in (0, .02, .05, .10)))
     if len(T):
         print("worst single trades (deepest open loss, % of equity):" + "".join(
-            f"\n               {x.fly:22s} {x.worst:+6.2%}  {pd.Timestamp(x.worst_day):%Y-%m-%d}  closed {x.pnl:+10,.0f} ({x.why})"
+            f"\n               {x.fly:22s} {x.worst:+6.2%}  "
+            f"{'never below 0' if pd.isna(x.worst_day) else f'{pd.Timestamp(x.worst_day):%Y-%m-%d}':>13s}  closed {x.pnl:+10,.0f} ({x.why})"
             for x in T.nsmallest(3, "worst").itertuples()))
     if model != "none":
         m = L.maint / L.equity
@@ -116,10 +159,34 @@ def risk_report(L, T, calls=(), model="none"):
 
 def significance(r, T):
     """Book: plain and HAC t of the mean daily return; trades: t of the mean P&L per trade (bp) and the win rate."""
-    print(f"t-stats        daily mean return: t {r.mean() / r.std() * np.sqrt(len(r)):.2f} plain, {_hac(r.to_numpy()):.2f} HAC(21)", end="")
+    print(f"t-stats        daily mean return: t {t_stat(r):.2f} plain, {_hac(r.to_numpy()):.2f} HAC(21)", end="")
     if len(T):
         b, w = T.bp.dropna(), (T.pnl > 0).mean()
         print(f" | per trade {b.mean():.1f} bp, t {b.mean() / b.std() * np.sqrt(len(b)):.2f}, win {w:.0%} "
               f"(z {(w - .5) / np.sqrt(.25 / len(T)):.1f} vs 50%)")
     else:
         print()
+
+
+def break_even(ticks, sr):
+    """(ticks at which Sharpe = 0, extrapolated?) by linear interpolation; beyond the last level, from the last two."""
+    t, s = np.asarray(ticks, float), np.asarray(sr, float)
+    for i in range(1, len(t)):
+        if s[i - 1] > 0 >= s[i]:
+            return t[i - 1] + s[i - 1] / (s[i - 1] - s[i]) * (t[i] - t[i - 1]), False
+    if s[-1] > 0 and s[-1] < s[-2]:
+        return t[-1] + s[-1] / (s[-2] - s[-1]) * (t[-1] - t[-2]), True
+    return (np.nan, False) if s[0] > 0 else (0.0, False)
+
+
+def episodes(eq, n=2):
+    """The n deepest drawdowns, one per episode: (peak date, trough date, depth), the peak being the running high."""
+    out, free = [], pd.Series(True, eq.index)
+    dd = eq / eq.cummax() - 1
+    for _ in range(n):
+        tr = dd[free].idxmin()
+        pk = eq[:tr].idxmax()
+        back = eq[tr:][eq[tr:] >= eq[pk]]
+        free[pk:(back.index[0] if len(back) else eq.index[-1])] = False
+        out.append((pk, tr, dd[tr]))
+    return sorted(out)

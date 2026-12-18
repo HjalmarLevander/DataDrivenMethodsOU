@@ -1,4 +1,4 @@
-"""Figures for the replication (results/replication/figures). Called once from scripts/03_replicate.py."""
+"""Figures: the replication (scripts/03_replicate.py) and the extension (scripts/04_extend.py, engine runs)."""
 import matplotlib
 import numpy as np
 
@@ -253,19 +253,228 @@ def extension_b(dg, dd, path):
     save(fig, path)
 
 
-def extension_c(books, split, path):
-    """Equity of the MCMC and MLE books, train then test.  books: {(period, method): daily log}."""
-    fig, ax = plt.subplots(2, 1, figsize=(9, 6), sharex=True, height_ratios=(2, 1))
-    for m, col in (("mcmc", "#2a78d6"), ("mle", "#eb6834")):
-        L = [books[(p, m)] for p in ("train", "test") if (p, m) in books]
-        for k, d in enumerate(L):
-            eq = d.equity / 1e6
-            ax[0].plot(eq.index, eq, color=col, lw=1.3, label=m.upper() if k == 0 else None)
-            ax[1].plot(d.index, d.gross / d.equity, color=col, lw=0.8)
-    for a in ax:
-        a.axvline(split, color="#52514e", lw=0.8, ls="--")
+def book_run(books, title, path):
+    """One engine run: equity, drawdown, gross leverage and margin used, per book.  books: {method: daily log}."""
+    fig, ax = plt.subplots(4, 1, figsize=(10, 9), sharex=True, height_ratios=(2.2, 1, 1, 1))
+    for m, d in books.items():
+        col = COL[m]
+        eq = d.equity
+        ax[0].plot(d.index, eq / 1e6, color=col, lw=1.3, label=m.upper())
+        ax[1].plot(d.index, 100 * (eq / eq.cummax() - 1), color=col, lw=0.8)
+        ax[2].plot(d.index, d.gross / eq, color=col, lw=0.8)
+        ax[3].plot(d.index, 100 * d.maint / eq, color=col, lw=0.8)
+    for a, lab in zip(ax, ("equity, $M", "drawdown, %", "gross / equity", "margin used, % of equity")):
+        a.set_ylabel(lab)
         a.grid(alpha=0.3)
-    ax[0].set(ylabel="equity, $M (each period starts at $1M)")
-    ax[1].set(ylabel="gross / equity")
     ax[0].legend(frameon=False)
+    ax[0].set_title(title, loc="left")
     save(fig, path)
+
+
+def sensitivity(V, S, path, ours_vote=0.5, ours_W=0.05):
+    """Part D: the MCMC book on 2000-10 as the vote (V) and the size per trade (S) change.  One row per setting."""
+    blue, orange, ink = "#257de0", "#f47230", "#52514e"
+    fig, ax = plt.subplots(2, 2, figsize=(11, 7.5))
+    panels = ((ax[0, 0], V, "vote", "sharpe", "Sharpe", "vote: share of posterior draws beyond the band", ours_vote),
+              (ax[0, 1], V, "vote", "ret_yr", "return / yr, %", "vote: share of posterior draws beyond the band", ours_vote),
+              (ax[1, 0], S, "W", "sharpe", "Sharpe", "size per trade, % of the full book (10x cap)", ours_W))
+    for a, D, x, y, ylab, xlab, ours in panels:
+        k = 100 if y == "ret_yr" else 1
+        xs = D[x] * (100 if x == "W" else 1)
+        a.plot(xs, D[y] * k, color=blue, lw=2, marker="o", ms=8, zorder=2)
+        row = D[np.isclose(D[x], ours)].iloc[0]
+        a.plot(row[x] * (100 if x == "W" else 1), row[y] * k, "o", ms=11, color=orange, mec="white", mew=2, zorder=3)
+        a.annotate(f"ours {row[y] * k:.2f}" if y == "sharpe" else f"ours {row[y] * k:.1f}%",
+                   (row[x] * (100 if x == "W" else 1), row[y] * k), textcoords="offset points", xytext=(10, -18),
+                   color=ink, fontsize=9, bbox={"fc": "white", "ec": "none", "pad": 1})
+        a.set(xlabel=xlab, ylabel=ylab)
+    a = ax[1, 1]
+    a.plot(S.max_dd * 100, S.ret_yr * 100, color=blue, lw=2, marker="o", ms=8, zorder=2)
+    for _, r in S.iterrows():
+        mine = np.isclose(r.W, ours_W)
+        if mine:
+            a.plot(r.max_dd * 100, r.ret_yr * 100, "o", ms=11, color=orange, mec="white", mew=2, zorder=3)
+        a.annotate(f"{r.W * 100:.3g}% / trade" + (" (ours)" if mine else ""), (r.max_dd * 100, r.ret_yr * 100),
+                   textcoords="offset points", xytext=(10, -14), color=ink, fontsize=9,
+                   bbox={"fc": "white", "ec": "none", "pad": 1})
+    a.set(xlabel="max drawdown, %", ylabel="return / yr, %", title="size per trade: return vs drawdown")
+    for a in ax.flat:
+        a.grid(alpha=0.25)
+        a.spines[["top", "right"]].set_visible(False)
+    ax[0, 0].set_title("vote", loc="left")
+    ax[1, 0].set_title("size per trade", loc="left")
+    fig.suptitle("MCMC book, 2000-10 (selection period only), $1M, 10x cap", x=0.01, ha="left")
+    save(fig, path)
+
+
+COL = {"mcmc": "#2a78d6", "mle": "#eb6834", "mle0": "#1a9e77"}   # MCMC blue, MLE orange, MLE with beta = 0 green
+NAMES = {"mcmc": "MCMC", "mle": "MLE", "mle0": "MLE, no β"}
+INK, MUTED = "#000000", "#6b6b6b"
+
+
+def esc(text):
+    """Dollar signs printed as dollar signs (two of them would start matplotlib's math mode)."""
+    return str(text).replace("$", r"\$")
+
+
+def drawdown(eq, start):
+    """Drawdown from the running peak, the starting equity counting as the first peak."""
+    return eq / np.maximum(eq.cummax(), start) - 1
+
+
+def present(fig, path):
+    """Slide figures: transparent background, black text."""
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, transparent=True)
+    plt.close(fig)
+
+
+def tidy(ax):
+    for a in np.atleast_1d(ax).flat:
+        a.grid(alpha=0.25)
+        a.spines[["top", "right"]].set_visible(False)
+
+
+def equity_dd(books, title, path):
+    """Equity (top) and drawdown (bottom) of each book, each max drawdown marked.  books: {book: daily equity}."""
+    fig, ax = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, height_ratios=(2, 1))
+    for k, (m, eq) in enumerate(books.items()):
+        ax[0].plot(eq.index, eq / 1e6, color=COL[m], lw=1.4, label=NAMES[m])
+        dd = 100 * drawdown(eq, 1e6)
+        t = dd.idxmin()
+        ax[1].plot(dd.index, dd, color=COL[m], lw=0.9)
+        ax[1].plot(t, dd[t], "o", color=COL[m], ms=6, mec="white", mew=1.2, zorder=3)
+        ax[1].plot(0.012, 0.09 + 0.15 * k, "o", color=COL[m], ms=6, transform=ax[1].transAxes)
+        ax[1].text(0.025, 0.09 + 0.15 * k, f"{NAMES[m]} max drawdown {-dd[t]:.1f}% ({t:%b %Y}), marked",
+                   transform=ax[1].transAxes, va="center", fontsize=9, color=INK)
+    ax[0].axhline(1, color=MUTED, lw=0.7)
+    lo = min(100 * drawdown(eq, 1e6).min() for eq in books.values())
+    ax[1].set_ylim(lo * 1.6, -lo * 0.08)
+    ax[0].set_ylabel(r"equity, \$M")
+    ax[1].set_ylabel("drawdown, %")
+    ax[0].set_title(esc(title), loc="left", color=INK)
+    ax[0].legend(frameon=False, loc="upper left")
+    tidy(ax)
+    present(fig, path)
+
+
+def _canvas(w, h, title):
+    fig = plt.figure(figsize=(w, h))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set(xlim=(0, w), ylim=(0, h))
+    ax.axis("off")
+    ax.text(0.15, h - 0.22, esc(title), fontsize=12, fontweight="bold", va="top", color=INK)
+    return fig, ax
+
+
+def year_table(Y, cols, title, path, note=""):
+    """A by-year table as a picture.  Y: {book key: table indexed by year, last row "all"}; cols: [(key, label,
+    format)].  One book: one column per key.  Several: a column per book under each key, with the book's colour."""
+    books, years = list(Y), list(next(iter(Y.values())).index)
+    n, line, cw, lw, gap = len(years), 0.3, 0.82, 0.8, 0.22
+    k = len(books)
+    w = lw + k * cw * len(cols) + gap * (len(cols) - 1) + 0.3
+    h = 1.6 + line * (n + 1) - (0.3 if k == 1 else 0)
+    fig, ax = _canvas(w, h, title)
+    y1 = h - 0.72
+    y2 = y1 if k == 1 else h - 1.02
+    xs = []
+    for j, (_, lab, _) in enumerate(cols):
+        g = lw + j * (k * cw + gap)
+        ax.text(g + k * cw / 2 + 0.05 if k > 1 else g + cw, y1, esc(lab), ha="center" if k > 1 else "right",
+                va="center", fontsize=10, fontweight="bold", color=INK)
+        if k > 1:
+            ax.plot([g + 0.1, g + k * cw], [y1 - 0.13] * 2, color=INK, lw=0.6)
+        for i, m in enumerate(books):
+            x = g + (i + 1) * cw
+            if k > 1:
+                ax.text(x, y2, NAMES[m], ha="right", va="center", fontsize=8.5, color=INK)
+                ax.plot([x - 0.45, x], [y2 - 0.13] * 2, color=COL[m], lw=2.2, solid_capstyle="butt")
+            xs.append((x, m, j))
+    ax.text(0.15, y2, "year", va="center", fontsize=10.5, fontweight="bold", color=INK)
+    ax.plot([0.15, w - 0.15], [y2 - 0.22] * 2, color=INK, lw=0.8)
+    for i, yr in enumerate(years):
+        last = i == n - 1
+        yy = y2 - 0.22 - line * (i + 0.5) - (0.08 if last else 0)
+        if last:
+            ax.plot([0.15, w - 0.15], [yy + line / 2 + 0.02] * 2, color=INK, lw=0.6)
+        wt = "bold" if last else "normal"
+        ax.text(0.15, yy, str(yr), va="center", fontsize=10, fontweight=wt, color=INK)
+        for x, m, j in xs:
+            key, _, f = cols[j]
+            ax.text(x, yy, f.format(Y[m].loc[yr, key]), ha="right", va="center", fontsize=10, fontweight=wt, color=INK)
+    ax.text(0.15, 0.12, esc(note), fontsize=8, va="bottom", color=INK)
+    fig.savefig(path, dpi=200, transparent=True)
+    plt.close(fig)
+
+
+def table(header, rows, title, path, note="", widths=None):
+    """A plain table as a picture: the first column left-aligned, the rest right-aligned, the last row in bold."""
+    k = len(header)
+    widths = widths or [2.4] + [1.4] * (k - 1)
+    W, line = sum(widths) + 0.3, 0.32
+    h = 1.15 + line * len(rows) + 0.3 + (0.22 if note else 0)
+    fig, ax = _canvas(W, h, title)
+    lefts = [0.15 + sum(widths[:i]) for i in range(k)]
+    xs = [left + (0 if i == 0 else w - 0.1) for i, (left, w) in enumerate(zip(lefts, widths))]
+    y = h - 0.8
+    for i, (x, hd) in enumerate(zip(xs, header)):
+        ax.text(x, y, esc(hd), ha="left" if i == 0 else "right", va="center", fontsize=10, fontweight="bold", color=INK)
+    ax.plot([0.15, W - 0.15], [y - 0.22] * 2, color=INK, lw=0.8)
+    for r, row in enumerate(rows):
+        yy = y - 0.22 - line * (r + 0.5)
+        last = r == len(rows) - 1
+        if last:
+            ax.plot([0.15, W - 0.15], [yy + line / 2] * 2, color=MUTED, lw=0.5)
+        for i, (x, v) in enumerate(zip(xs, row)):
+            ax.text(x, yy, esc(v), ha="left" if i == 0 else "right", va="center", fontsize=9.5, color=INK,
+                    fontweight="bold" if last else None)
+    yb = y - 0.22 - line * len(rows) - 0.05
+    ax.plot([0.15, W - 0.15], [yb, yb], color=INK, lw=0.8)
+    if note:
+        ax.text(0.15, yb - 0.12, esc(note), va="top", fontsize=8, color=INK)
+    fig.savefig(path, dpi=200, transparent=True)
+    plt.close(fig)
+
+
+def cost_lines(C, path, books=("mcmc", "mle")):
+    """Sharpe against extra slippage, one panel per period, each book's break-even tick level in the legend."""
+    periods = list(dict.fromkeys(C.period))
+    fig, ax = plt.subplots(1, len(periods), figsize=(5.2 * len(periods), 3.8), squeeze=False, sharey=True)
+    for a, p in zip(ax[0], periods):
+        for m in books:
+            g = C[(C.period == p) & (C.book == NAMES[m])]
+            b, ex = g.break_even_ticks.iloc[0], g.extrapolated.iloc[0]
+            a.plot(g.ticks, g.sharpe, color=COL[m], lw=2, marker="o", ms=6,
+                   label=f"{NAMES[m]}: break-even {b:.2f}" + (" (extrap.)" if ex else ""))
+            if np.isfinite(b) and b <= g.ticks.max() + 0.5:
+                a.plot(b, 0, "x" if ex else "o", color=COL[m], ms=8, mew=2, mfc="white")
+        a.legend(frameon=False, fontsize=8.5, title="ticks at Sharpe 0", title_fontsize=8.5)
+        a.axhline(0, color=INK, lw=0.7)
+        a.set(xticks=sorted(set(C.ticks)), xlabel="extra ticks per contract per side", title=p,
+              ylim=(min(0, C.sharpe.min()) - 0.35, C.sharpe.max() + 0.35))
+    ax[0, 0].set_ylabel("Sharpe")
+    tidy(ax)
+    fig.suptitle("Execution cost sensitivity: band cost frozen, only the fills get worse", x=0.01, ha="left",
+                 fontsize=11)
+    present(fig, path)
+
+
+def bars(D, title, ylabel, path, fmt="{:,.1f}", colors=None):
+    """Grouped bars: one group per row of D, one bar per column (a book's name takes the book's colour)."""
+    colors = colors or [COL[next(k for k, v in NAMES.items() if v == c)] for c in D.columns]
+    fig, ax = plt.subplots(figsize=(max(5.0, 0.6 * len(D) * len(D.columns) + 1.5), 3.8))
+    w = 0.8 / len(D.columns)
+    x = np.arange(len(D))
+    for j, (c, col) in enumerate(zip(D.columns, colors)):
+        hb = ax.bar(x + (j - (len(D.columns) - 1) / 2) * w, D[c], w * 0.95, color=col, label=c)
+        if len(D) <= 8:
+            ax.bar_label(hb, [fmt.format(v) for v in D[c]], fontsize=8.5, padding=2)
+    ax.set_xticks(x, [str(i) for i in D.index])
+    ax.axhline(0, color=INK, lw=0.6)
+    ax.set(ylabel=ylabel)
+    ax.set_title(esc(title), loc="left", color=INK)
+    if len(D.columns) > 1:
+        ax.legend(frameon=False)
+    tidy(ax)
+    present(fig, path)

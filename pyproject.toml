@@ -5,12 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "project"
 version = "0.1.0"
-description = "Bertram (2010) replication and an MCMC extension on crack spreads and futures butterflies"
+description = "Bertram (2010) replication and an MCMC extension on futures butterflies"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pandas>=2.0", "scipy", "numba", "matplotlib", "pyyaml", "pyarrow", "joblib", "wrds"]
+# pinned to the versions every reported result was produced with (Python 3.12.3)
+dependencies = ["numpy==2.5.4", "pandas==2.2.3", "scipy==1.18.1", "numba==0.68.1", "matplotlib==3.11.2",
+                "pyyaml==6.0.3", "pyarrow==26.0.0", "joblib==1.6.0", "wrds==3.5.0"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "jupyter"]
+dev = ["pytest==9.2.0", "ruff==0.17.3", "jupyter==1.1.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

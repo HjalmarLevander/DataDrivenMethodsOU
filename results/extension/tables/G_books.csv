@@ -1,0 +1,3 @@
+book,trades,win_rate,avg_win_bp,avg_loss_bp,avg_bp,usd_per_trade,profit_factor,pnl_usd,worst_trade_usd,worst_in_avg_wins,held_win,held_loss
+MCMC,1180,0.8568,25.904,-27.6308,18.2367,969.0713,5.5818,1143504.15,-16305.9,11.8337,38.094,93.9053
+"MLE, no β",1373,0.8427,23.6269,-26.5833,15.7278,783.5589,4.5913,1075826.32,-9349.63,7.865,38.6923,84.2083

@@ -14,7 +14,7 @@ def filled_book(model, lots, n=40, days=30, shock=None):
     if shock is not None:
         for g in G:
             g["y1"][shock:] += 30.0                          # short flies: X up by 30 = -$30k per lot
-    e = Engine(G, *window(G), method="mle", cfg=c)
+    e = Engine(G, *window(G), method="mle0", cfg=c)
     days_ = G[0]["date"]
     e.step(days_[0])
     for fl in e.flies:                                       # a short signal on every fly, edge 1.0 price unit
@@ -44,3 +44,15 @@ def test_adverse_shock_is_called_and_cut_to_initial_margin():
     assert len(e.calls) == 1 and e.calls[0][0] == days[5]
     today = {i: 5 for i in range(len(e.flies))}
     assert e.equity >= e.init_mult * e.maint(today) * (1 - 1e-9)
+
+
+def test_position_log_adds_up_through_a_margin_call():
+    """Each position's logged P&L (marks, costs and the cut's cost) sums to the book's daily P&L on every day."""
+    import pandas as pd
+    e, days = filled_book("gross_pct", "fractional", shock=5)
+    for d in days[2:8]:
+        e.step(d)
+    assert len(e.calls) == 1
+    M = pd.DataFrame(e.marks, columns=["date", "fly", "entry", "pnl"]).groupby("date").pnl.sum()
+    L = pd.DataFrame(e.log, columns=["date", "equity", "pnl", "n_open", "gross", "maint"]).set_index("date").pnl
+    assert np.allclose(M.reindex(L.index).fillna(0.0).to_numpy(), L.to_numpy(), rtol=0, atol=1e-6)

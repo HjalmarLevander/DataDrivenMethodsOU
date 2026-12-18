@@ -24,12 +24,14 @@ results/*
 !results/README.md
 !results/replication/
 !results/extension/
-results/extension/tables/C_trades_*.csv
-results/extension/tables/C_daily_*.csv
+results/extension/tables/G_trade_list_*.csv
+results/extension/tables/*.npz
+results/extension/runs/
 
 # Research history: kept on disk, out of the repo. The record of every result is report/research_log/DECISIONS.md.
 experiments/
-notebooks/
+notebooks/*
+!notebooks/README.md
 scripts/*
 !scripts/01_get_data.py
 !scripts/02_build_dataset.py
@@ -40,3 +42,4 @@ report/research_log/*
 !report/research_log/proposal.pdf
 !report/research_log/proposal.tex
 !report/research_log/derivation_m_star.md
+results/extension/figures/run_*.png
