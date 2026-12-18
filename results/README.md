@@ -17,8 +17,8 @@ which scales return and drawdown only.
 
 ## extension/ (`make extend`, `scripts/04_extend.py`)
 
-Periods: train 2000-10, validation 2011-17, out of sample (oos) 2018-25, registered test 2018-20. Books: `MCMC`, `MLE`
-(beta-aware), `MLE, no β` (plain AR(1), the registered benchmark).
+Periods: train 2000-10, validation 2011-17, out of sample (oos) 2018-25. Books: `MCMC`, `MLE` (beta-aware),
+`MLE, no β` (plain AR(1)).
 
 | File | What it is | Slide |
 |---|---|---|

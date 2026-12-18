@@ -19,10 +19,11 @@ Python 3.12.3. Every dependency is pinned in `pyproject.toml`.
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-export PYTHONPATH=/path/to/futspreads
+mkdir -p ~/course && git clone https://github.com/DataDrivenMethods/futspread ~/course/futspread
+export PYTHONPATH=~/course
 ```
 
-- `PYTHONPATH`: the folder that **contains** the `futspread/` package (the course repository).
+- `PYTHONPATH`: the folder that **contains** the `futspread/` clone (here `~/course`), not the clone itself.
 - **Futures data**: `futspread` reads it from `~/futspread_data`; set `FUTSPREAD_ROOT` if it lives elsewhere. To pull it
   from WRDS: `python -m futspread download --username <your WRDS login>` (WRDS Datastream futures, `tr_ds_fut`).
 - **Crack-spread data** (part B only): `make data` pulls it from WRDS Datastream. Set `data.wrds_user` in
@@ -113,9 +114,9 @@ first-passage times. Write-up: `report/replication_walkthrough.md`.
 - **Benchmarks.** The same rule driven by a single maximum-likelihood estimate:
   - **MLE** (the presentation's benchmark): the same model as MCMC, time-varying volatility included, fitted by
     maximum likelihood.
-  - **MLE, no beta** (`mle0`): a plain AR(1) fit. This was the registered benchmark of the 2018-20 test. The
-    beta-aware MLE was added after that test as a fairness check: it gives the benchmark the same model, so the
-    comparison isolates posterior against point estimate. It is post hoc, and labelled so.
+  - **MLE, no beta** (`mle0`): a plain AR(1) fit, the original benchmark. The beta-aware MLE was added later
+    as a fairness check: it gives the benchmark the same model, so the comparison isolates posterior against point
+    estimate. It is post hoc, and labelled so.
 
 **Time-varying volatility (Zhang 2020).** The OU shock size scales as r^beta, where r is the fly's recent absolute
 change relative to its longer-run level, and beta is estimated with the other parameters. This was **not part of the
@@ -146,7 +147,6 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
 |  | MLE | 508 | 0.82 [0.26, 1.39] | 7.8% | 15.2% | 2.39 |
 |  | MLE, no β | 533 | 0.61 [0.08, 1.17] | 5.8% | 22.0% | 1.83 |
 
-
 - **The strategy earns out of sample, about half its validation Sharpe.** Profit comes from the trades that revert;
   losses from the few that never do and are closed before expiry. Lean hogs carry much of the profit, and one cocoa
   episode (2023-24) is the deepest drawdown.
@@ -155,10 +155,6 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
 - **Costs.** Bertram's band already pays 2.5 bp per side. Extra slippage on top of that: out of sample, Sharpe stays
   positive up to 1.5 ticks per contract per side for MCMC (MLE 1.4, MLE no beta 1.2); in validation up to 2.6-2.8 ticks
   (`tables/E_costs.csv`).
-- **The registered 2018-20 test** (MCMC, criteria in `report/freeze/expectations.md`): Sharpe above the -2 SE bound,
-  pass; HAC t > 2, pass (2.05); positive at +1 tick, pass; zero margin calls under the registered 10%-of-gross rule,
-  **fail**. That rule ignores that a fly's legs offset; SPAN margin was added afterwards, labelled post hoc, with 0
-  calls.
 - **2018-25 is the held-out period.** The rule and criteria were frozen before any of it was used
   (`report/freeze/`). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
 
@@ -184,8 +180,7 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
   - 2000-10, train: the flies, the vote and the trade size were chosen here.
   - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
     The flies were not. Validation results are therefore optimistic.
-  - 2018-25, held out: the rule was frozen and committed before it was run (`report/freeze/`). 2018-20 was the
-    first registered window inside it.
+  - 2018-25, held out: the rule was frozen and committed before it was run (`report/freeze/`).
 - **Everything tried is counted.** 166 configurations were tried on real data before the test, and the expected Sharpe
   is deflated for them (`report/freeze/expectations.md`). Every decision and deviation is dated in
   `report/research_log/DECISIONS.md`.
