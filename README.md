@@ -118,7 +118,7 @@ first-passage times. Write-up: `report/replication_walkthrough.md`.
     as a fairness check: it gives the benchmark the same model, so the comparison isolates posterior against point
     estimate. It is post hoc, and labelled so.
 
-**Time-varying volatility (Zhang 2020).** The OU shock size scales as r^beta, where r is the fly's recent absolute
+**Time-varying volatility (Zhang 2020, see References).** The OU shock size scales as r^beta, where r is the fly's recent absolute
 change relative to its longer-run level, and beta is estimated with the other parameters. This was **not part of the
 original proposal**. We kept it because it made the flies behave more like an OU process: calm and volatile stretches
 no longer distort the band. It goes somewhat beyond what we set out to do.
@@ -305,3 +305,8 @@ report/                    replication write-up, frozen test specifications (fre
 - **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
 - **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
   zero out of sample, MCMC from MLE is not.
+
+## References
+
+- Bertram, W. K. (2010). Analytic solutions for optimal statistical arbitrage trading. *Physica A*, 389(11), 2234-2243.
+- Zhang, G. (2020). Pairs Trading with Nonlinear and Non-Gaussian State Space Models. arXiv preprint arXiv:2005.09794.
