@@ -53,7 +53,7 @@ saved books. Every seed and parameter is in `configs/config.yaml`, so every run 
 
 ## Where each slide comes from
 
-All outputs are in `results/`; `results/README.md` describes each file.
+All outputs are in `results/`. Every file can be deleted and regenerated (`make clean`, then `make all`).
 
 | Slide | Content | Part | Files (`results/extension/`) |
 |---|---|---|---|
@@ -66,6 +66,8 @@ All outputs are in `results/`; `results/README.md` describes each file.
 | 13 | MCMC minus MLE, paired | C | `tables/C_differences.csv` |
 | 15 | exploratory: stop loss, equal-risk sizing | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
 | 17-20 | appendix: trades of 2001-17 (win rate, exits, years, markets) | G | `tables/G_*.csv`, `figures/G_*.png` |
+| - | the proposal's policies on simulated OU paths | A | `tables/A_simulated.csv`, `figures/A_simulated.png` |
+| - | gasoline and distillate crack spreads, 2010-17 (needs `make data`) | B | `tables/B_crack_dev.csv`, `figures/B_crack_equity.png` |
 
 ---
 
@@ -155,8 +157,8 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
 - **Costs.** Bertram's band already pays 2.5 bp per side. Extra slippage on top of that: out of sample, Sharpe stays
   positive up to 1.5 ticks per contract per side for MCMC (MLE 1.4, MLE no beta 1.2); in validation up to 2.6-2.8 ticks
   (`tables/E_costs.csv`).
-- **2018-25 is the held-out period.** The rule and criteria were frozen before any of it was used
-  (`report/freeze/`). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
+- **2018-25 is the held-out period.** The entry and exit rule was fixed before any 2018+ result was seen (see Data
+  discipline). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
 
 ### Exploratory (not in the frozen rule): no benefit
 
@@ -180,12 +182,14 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
   - 2000-10, train: the flies, the vote and the trade size were chosen here.
   - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
     The flies were not. Validation results are therefore optimistic.
-  - 2018-25, held out: the rule was frozen and committed before it was run (`report/freeze/`).
-- **Everything tried is counted.** 166 configurations were tried on real data before the test, and the expected Sharpe
-  is deflated for them (`report/freeze/expectations.md`). Every decision and deviation is dated in
-  `report/research_log/DECISIONS.md`.
-- **Post hoc, labelled.** SPAN margin, the beta-aware MLE benchmark and part H came after a look at out-of-sample
-  results. None changed the MCMC rule.
+  - 2018-25, held out: the entry and exit rule was written down before any 2018+ result was seen. It was first
+    committed on 2026-12-13 (commit `6977155`), after the first 2018-20 run's margin check (below).
+- **Many configurations were tried on 2000-17** before the held-out run. The out-of-sample Sharpe is the honest
+  number; the in-sample ones are optimistic.
+- **Post hoc, labelled.** The first 2018-20 run broke a 10%-of-gross margin rule 8 times. That rule ignores that a
+  fly's legs offset, so it was replaced by SPAN margin, and in the same change new trades were sized net of their entry
+  cost (a small change to sizing). The beta-aware MLE benchmark and part H also came after a look at out-of-sample
+  results. None of these changed when a trade is entered or exited.
 
 ---
 
@@ -195,14 +199,14 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 |---|---|---|
 | T3 variance gap at wide bands (207.1 vs 196.9) not discussed | Bootstrap standard errors for every T3 cell (the trade length is heavy-tailed, so the Gaussian error bar is too small), and the cell rerun with 25x the trades: 196.3 ± 0.7 against the formula's 196.9. The original 207.1 was one unlucky seed. | `report/replication_walkthrough.md` (Trade length), `results/replication/tables/T3*.csv` |
 | Dependencies unpinned | Every dependency pinned; Python 3.12.3 | `pyproject.toml` |
-| Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed; their findings are in the research log | `src/project/`, `report/research_log/DECISIONS.md` |
+| Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed | `src/project/` |
 | Bertram formulas implemented twice, no agreement test | One implementation (`models.py`), which the futures engine calls. A test checks that two independent routes to the return agree | `tests/test_bertram.py::test_return_mean_is_the_rate_for_symmetric_bands` |
 
 ---
 
 ## Proposal vs what we delivered
 
-The original proposal is `report/research_log/proposal.pdf`.
+The original proposal is `report/proposal.pdf`.
 
 - **Market.** The proposal traded gasoline and distillate crack spreads. Those are part B (2010-17). There were too few
   trades to tell the methods apart, so the main test moved to futures butterflies, which give hundreds of trades.
@@ -290,10 +294,9 @@ src/project/               all logic
   evaluation.py              backtest of A and B; Sharpe, HAC t, bootstrap intervals, break-even, drawdowns
   plotting.py                every figure
   futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
-notebooks/                 exploration only (none committed)
 tests/                     formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead
-results/                   replication/ and extension/, each tables/ and figures/ (map in results/README.md)
-report/                    replication write-up, frozen test specifications (freeze/), research log
+results/                   replication/ and extension/, each tables/ and figures/ (map above)
+report/                    the proposal and the two walkthroughs (replication, extension)
 ```
 
 ---

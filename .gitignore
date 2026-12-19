@@ -21,25 +21,20 @@ data/interim/
 
 # Results: only what the README cites.
 results/*
-!results/README.md
 !results/replication/
 !results/extension/
 results/extension/tables/G_trade_list_*.csv
 results/extension/tables/*.npz
 results/extension/runs/
 
-# Research history: kept on disk, out of the repo. The record of every result is report/research_log/DECISIONS.md.
+# Research history: kept on disk, out of the repo.
 experiments/
-notebooks/*
-!notebooks/README.md
+notebooks/
+report/research_log/
+report/freeze/
 scripts/*
 !scripts/01_get_data.py
 !scripts/02_build_dataset.py
 !scripts/03_replicate.py
 !scripts/04_extend.py
-report/research_log/*
-!report/research_log/DECISIONS.md
-!report/research_log/proposal.pdf
-!report/research_log/proposal.tex
-!report/research_log/derivation_m_star.md
 results/extension/figures/run_*.png
