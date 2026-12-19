@@ -120,10 +120,12 @@ first-passage times. Write-up: `report/replication_walkthrough.md`.
     as a fairness check: it gives the benchmark the same model, so the comparison isolates posterior against point
     estimate. It is post hoc, and labelled so.
 
-**Time-varying volatility (Zhang 2020, see References).** The OU shock size scales as r^beta, where r is the fly's recent absolute
-change relative to its longer-run level, and beta is estimated with the other parameters. This was **not part of the
-original proposal**. We kept it because it made the flies behave more like an OU process: calm and volatile stretches
-no longer distort the band. It goes somewhat beyond what we set out to do.
+**Time-varying volatility (our own specification, motivated by Zhang 2020).** The OU shock size scales as r^beta,
+where r is the fly's recent absolute change relative to its longer-run level, and beta is estimated with the other
+parameters. Zhang (2020) lets a spread's shock size depend on its own recent moves; the r^beta form is ours. This was
+**not part of the original proposal**. We kept it because it made the flies behave more like an OU process: calm and
+volatile stretches no longer distort the band. Its benefit is mixed: the MLE book with beta against the one without
+has Sharpe 0.82 vs 0.61 out of sample, but 1.70 vs 1.85 in validation.
 
 **Why 40x leverage.** The book is built at 10x maximum gross leverage, where it averages about 5x and returns a few
 percent a year. The presentation shows every book at 40x, every position times 4, only so that growth looks like a
@@ -255,6 +257,8 @@ report/                    the proposal and the two walkthroughs (replication, e
 - **Fills.** Settlement prices stand in for fills shortly before the close.
 - **Universe.** Liquid delivery months and the market list are fixed on data up to 2017.
 - **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
+- **Band and exit.** Bertram's band is optimal for a trade from -m to +m. We exit at the centre mu, so our band is
+  not exactly optimal for our exit.
 - **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
   zero out of sample, MCMC from MLE is not.
 
