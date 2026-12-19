@@ -43,7 +43,7 @@ make all
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
 | 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~1.5 h the first time, ~1 min after |
-| | `make test` | formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead | ~5 min |
+| | `make test` | 148 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
 
 `make extend` runs about 45 engine books once and saves each one in `results/extension/runs/`. A second run reads them
 back. `python scripts/04_extend.py C` reruns part C alone. After changing the engine, `make clean-runs` deletes the
@@ -176,6 +176,27 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 
 ---
 
+## Tests
+
+`make test` runs 148 tests, each aimed at one claim in this README. They use simulated data, so they need no market
+data; the 5 that call futspread are skipped without it.
+
+| What is tested | Tests | File |
+|---|---|---|
+| Every value printed in Bertram's Tables 1-2, to his five digits | 72 | `test_bertram_tables.py` |
+| Bertram's formulas against simulation (cycle time, its variance, return), m* solved three ways, OU simulation | 14 | `test_bertram.py` |
+| The OU check: a random walk is rejected, a fast OU is accepted, and why a simulated null is needed | 4 | `test_select.py` |
+| MCMC draws match the exact posterior; MCMC and MLE recover simulated parameters; the two MLE benchmarks agree | 9 | `test_mcmc.py` |
+| The trading rule: the 50% vote, the MLE band, the 80% fill rule, exit at the centre or at the end, the cost, the size | 13 | `test_rules.py` |
+| No look-ahead in the futures engine, for every book and option; stop loss; position log adds up | 8 | `test_engine_lookahead.py` |
+| Margin: no call on flat prices, a call and the cut after a shock | 6 | `test_margin.py` |
+| 40x scaling leaves Sharpe and the trades unchanged | 4 | `test_scale.py` |
+| Statistics behind the slides: Sharpe interval, paired difference, break-even cost, drawdowns | 5 | `test_statistics.py` |
+| Parts A-B: no look-ahead, next-session fills, costs, the proposal's gate, the crack-spread data | 12 | `test_no_lookahead.py`, `test_backtest.py`, `test_data.py` |
+| Every market has a tick size | 1 | `test_universe.py` |
+
+---
+
 ## Data discipline
 
 - **No look-ahead.** A decision at close t trades at close t+1. `tests/test_engine_lookahead.py` changes all data
@@ -201,6 +222,7 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 |---|---|---|
 | T3 variance gap at wide bands (207.1 vs 196.9) not discussed | Bootstrap standard errors for every T3 cell (the trade length is heavy-tailed, so the Gaussian error bar is too small), and the cell rerun with 25x the trades: 196.3 ± 0.7 against the formula's 196.9. The original 207.1 was one unlucky seed. | `report/replication_walkthrough.md` (Trade length), `results/replication/tables/T3*.csv` |
 | Dependencies unpinned | Every dependency pinned; Python 3.12.3 | `pyproject.toml` |
+| (praised) 114 tests | 105 of them tested `src/ouspread/`, which was removed with it; the 9 replication tests are unchanged, and tests of code we still use were kept or rewritten. Now 148 targeted tests, above | `tests/` |
 | Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed | `src/project/` |
 | Bertram formulas implemented twice, no agreement test | One implementation (`models.py`), which the futures engine calls. A test checks that two independent routes to the return agree | `tests/test_bertram.py::test_return_mean_is_the_rate_for_symmetric_bands` |
 
@@ -245,7 +267,7 @@ src/project/               all logic
   evaluation.py              backtest of A and B; Sharpe, HAC t, bootstrap intervals, break-even, drawdowns
   plotting.py                every figure
   futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
-tests/                     formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead
+tests/                     148 tests (see Tests)
 results/                   replication/ and extension/, each tables/ and figures/ (map above)
 report/                    the proposal and the two walkthroughs (replication, extension)
 ```
