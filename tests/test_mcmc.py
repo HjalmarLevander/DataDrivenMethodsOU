@@ -77,3 +77,50 @@ def test_mle_ar1_is_mle_beta_at_zero():
     a, b = x[:-1], x[1:]
     c, phi = np.polyfit(a, b, 1)[::-1]
     assert np.isclose(k, -np.log(phi)) and np.isclose(mu, c / (1 - phi))
+
+
+def test_mcmc_draws_match_the_exact_posterior():
+    """The sampler draws from the posterior it defines: 4,000 chains after burn-in against the same posterior computed
+    exactly on a grid over (log half-life, log sigma, mu) x every beta. Means agree within 4 Monte Carlo standard errors
+    and standard deviations within 6%. The grid is centred on the MLE, not on the draws. mu has a heavy tail (at long
+    half-lives the centre is barely identified), so its grid is wide: +-25 around the MLE, edge mass below 1e-8."""
+    from scipy.special import logsumexp
+
+    from project.futures.mcmc import log_prior, to_z
+    rng = np.random.default_rng(5)
+    x = 1.0 + simulate_ou(400, LOG2 / 8, 1.0, rng)
+    W, N, L = vsums(x)
+    post = VolMH((x.mean(), x.std()), W, N, L, n_chains=4000)
+    *_, beta = post.draws(rng)
+    u = post.u.copy()
+
+    z = joint_mle(tuple(W[int(np.argmin(np.abs(GRID)))]))
+    c1 = z[1] + 0.5 * np.log(-np.expm1(-2 * LOG2 / np.exp(z[0])))          # log sigma at the MLE
+    shape = (120, 50, 300)
+    axes = [np.linspace(0.0, np.log(2000.0), shape[0]), np.linspace(c1 - 0.5, c1 + 0.5, shape[1]),
+            np.linspace(z[2] - 25, z[2] + 25, shape[2])]
+    U = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
+    lp = log_prior(to_z(U), x.mean(), x.std())
+    ok = np.isfinite(lp)
+    ref, acc, lb = -np.inf, np.zeros(ok.sum()), []
+    for j in range(len(GRID)):                      # sum over beta one value at a time (running log-sum-exp)
+        lj = lp[ok] + post.ll(U[ok], np.full(ok.sum(), j))
+        if lj.max() > ref:
+            acc *= np.exp(ref - lj.max())
+            ref = lj.max()
+        acc += np.exp(lj - ref)
+        lb.append(logsumexp(lj))
+    pu = np.zeros(len(U))
+    pu[ok] = acc / acc.sum()
+    edge = pu.reshape(shape)
+    assert edge[:, [0, -1], :].sum() < 1e-8 and edge[:, :, [0, -1]].sum() < 1e-8          # the grid holds the posterior
+    for i in range(3):
+        m = (pu * U[:, i]).sum()
+        sd = np.sqrt((pu * (U[:, i] - m) ** 2).sum())
+        assert abs(u[:, i].mean() - m) < 4 * sd / np.sqrt(len(u)), i
+        assert abs(u[:, i].std() / sd - 1) < 0.06, i
+    pb = np.exp(np.array(lb) - logsumexp(lb))
+    m = (pb * GRID).sum()
+    sd = np.sqrt((pb * (GRID - m) ** 2).sum())
+    assert abs(beta.mean() - m) < 4 * sd / np.sqrt(len(beta))
+    assert abs(beta.std() / sd - 1) < 0.06
