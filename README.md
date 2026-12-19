@@ -43,7 +43,7 @@ make all
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
 | 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~1.5 h the first time, ~1 min after |
-| | `make test` | formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead | ~5 min |
+| | `make test` | 148 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
 
 `make extend` runs about 45 engine books once and saves each one in `results/extension/runs/`. A second run reads them
 back. `python scripts/04_extend.py C` reruns part C alone. After changing the engine, `make clean-runs` deletes the
@@ -53,7 +53,7 @@ saved books. Every seed and parameter is in `configs/config.yaml`, so every run 
 
 ## Where each slide comes from
 
-All outputs are in `results/`; `results/README.md` describes each file.
+All outputs are in `results/`. Every file can be deleted and regenerated (`make clean`, then `make all`).
 
 | Slide | Content | Part | Files (`results/extension/`) |
 |---|---|---|---|
@@ -66,6 +66,8 @@ All outputs are in `results/`; `results/README.md` describes each file.
 | 13 | MCMC minus MLE, paired | C | `tables/C_differences.csv` |
 | 15 | exploratory: stop loss, equal-risk sizing | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
 | 17-20 | appendix: trades of 2001-17 (win rate, exits, years, markets) | G | `tables/G_*.csv`, `figures/G_*.png` |
+| - | the proposal's policies on simulated OU paths | A | `tables/A_simulated.csv`, `figures/A_simulated.png` |
+| - | gasoline and distillate crack spreads, 2010-17 (needs `make data`) | B | `tables/B_crack_dev.csv`, `figures/B_crack_equity.png` |
 
 ---
 
@@ -118,10 +120,12 @@ first-passage times. Write-up: `report/replication_walkthrough.md`.
     as a fairness check: it gives the benchmark the same model, so the comparison isolates posterior against point
     estimate. It is post hoc, and labelled so.
 
-**Time-varying volatility (Zhang 2020).** The OU shock size scales as r^beta, where r is the fly's recent absolute
-change relative to its longer-run level, and beta is estimated with the other parameters. This was **not part of the
-original proposal**. We kept it because it made the flies behave more like an OU process: calm and volatile stretches
-no longer distort the band. It goes somewhat beyond what we set out to do.
+**Time-varying volatility (our own specification, motivated by Zhang 2020).** The OU shock size scales as r^beta,
+where r is the fly's recent absolute change relative to its longer-run level, and beta is estimated with the other
+parameters. Zhang (2020) lets a spread's shock size depend on its own recent moves; the r^beta form is ours. This was
+**not part of the original proposal**. We kept it because it made the flies behave more like an OU process: calm and
+volatile stretches no longer distort the band. Its benefit is mixed: the MLE book with beta against the one without
+has Sharpe 0.82 vs 0.61 out of sample, but 1.70 vs 1.85 in validation.
 
 **Why 40x leverage.** The book is built at 10x maximum gross leverage, where it averages about 5x and returns a few
 percent a year. The presentation shows every book at 40x, every position times 4, only so that growth looks like a
@@ -155,8 +159,8 @@ intervals: moving block bootstrap, 21-day blocks. Return and drawdown at 40x. `t
 - **Costs.** Bertram's band already pays 2.5 bp per side. Extra slippage on top of that: out of sample, Sharpe stays
   positive up to 1.5 ticks per contract per side for MCMC (MLE 1.4, MLE no beta 1.2); in validation up to 2.6-2.8 ticks
   (`tables/E_costs.csv`).
-- **2018-25 is the held-out period.** The rule and criteria were frozen before any of it was used
-  (`report/freeze/`). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
+- **2018-25 is the held-out period.** The entry and exit rule was fixed before any 2018+ result was seen (see Data
+  discipline). It is one book from a single $1M start; the by-year rows are in `tables/C_by_year_oos.csv`.
 
 ### Exploratory (not in the frozen rule): no benefit
 
@@ -172,6 +176,27 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 
 ---
 
+## Tests
+
+`make test` runs 148 tests, each aimed at one claim in this README. They use simulated data, so they need no market
+data; the 5 that call futspread are skipped without it.
+
+| What is tested | Tests | File |
+|---|---|---|
+| Every value printed in Bertram's Tables 1-2, to his five digits | 72 | `test_bertram_tables.py` |
+| Bertram's formulas against simulation (cycle time, its variance, return), m* solved three ways, OU simulation | 14 | `test_bertram.py` |
+| The OU check: a random walk is rejected, a fast OU is accepted, and why a simulated null is needed | 4 | `test_select.py` |
+| MCMC draws match the exact posterior; MCMC and MLE recover simulated parameters; the two MLE benchmarks agree | 9 | `test_mcmc.py` |
+| The trading rule: the 50% vote, the MLE band, the 80% fill rule, exit at the centre or at the end, the cost, the size | 13 | `test_rules.py` |
+| No look-ahead in the futures engine, for every book and option; stop loss; position log adds up | 8 | `test_engine_lookahead.py` |
+| Margin: no call on flat prices, a call and the cut after a shock | 6 | `test_margin.py` |
+| 40x scaling leaves Sharpe and the trades unchanged | 4 | `test_scale.py` |
+| Statistics behind the slides: Sharpe interval, paired difference, break-even cost, drawdowns | 5 | `test_statistics.py` |
+| Parts A-B: no look-ahead, next-session fills, costs, the proposal's gate, the crack-spread data | 12 | `test_no_lookahead.py`, `test_backtest.py`, `test_data.py` |
+| Every market has a tick size | 1 | `test_universe.py` |
+
+---
+
 ## Data discipline
 
 - **No look-ahead.** A decision at close t trades at close t+1. `tests/test_engine_lookahead.py` changes all data
@@ -180,12 +205,14 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
   - 2000-10, train: the flies, the vote and the trade size were chosen here.
   - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
     The flies were not. Validation results are therefore optimistic.
-  - 2018-25, held out: the rule was frozen and committed before it was run (`report/freeze/`).
-- **Everything tried is counted.** 166 configurations were tried on real data before the test, and the expected Sharpe
-  is deflated for them (`report/freeze/expectations.md`). Every decision and deviation is dated in
-  `report/research_log/DECISIONS.md`.
-- **Post hoc, labelled.** SPAN margin, the beta-aware MLE benchmark and part H came after a look at out-of-sample
-  results. None changed the MCMC rule.
+  - 2018-25, held out: the entry and exit rule was written down before any 2018+ result was seen. It was first
+    committed on 2026-12-13 (commit `6977155`), after the first 2018-20 run's margin check (below).
+- **Many configurations were tried on 2000-17** before the held-out run. The out-of-sample Sharpe is the honest
+  number; the in-sample ones are optimistic.
+- **Post hoc, labelled.** The first 2018-20 run broke a 10%-of-gross margin rule 8 times. That rule ignores that a
+  fly's legs offset, so it was replaced by SPAN margin, and in the same change new trades were sized net of their entry
+  cost (a small change to sizing). The beta-aware MLE benchmark and part H also came after a look at out-of-sample
+  results. None of these changed when a trade is entered or exited.
 
 ---
 
@@ -195,14 +222,15 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 |---|---|---|
 | T3 variance gap at wide bands (207.1 vs 196.9) not discussed | Bootstrap standard errors for every T3 cell (the trade length is heavy-tailed, so the Gaussian error bar is too small), and the cell rerun with 25x the trades: 196.3 ± 0.7 against the formula's 196.9. The original 207.1 was one unlucky seed. | `report/replication_walkthrough.md` (Trade length), `results/replication/tables/T3*.csv` |
 | Dependencies unpinned | Every dependency pinned; Python 3.12.3 | `pyproject.toml` |
-| Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed; their findings are in the research log | `src/project/`, `report/research_log/DECISIONS.md` |
+| (praised) 114 tests | 105 of them tested `src/ouspread/`, which was removed with it; the 9 replication tests are unchanged, and tests of code we still use were kept or rewritten. Now 148 targeted tests, above | `tests/` |
+| Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed | `src/project/` |
 | Bertram formulas implemented twice, no agreement test | One implementation (`models.py`), which the futures engine calls. A test checks that two independent routes to the return agree | `tests/test_bertram.py::test_return_mean_is_the_rate_for_symmetric_bands` |
 
 ---
 
 ## Proposal vs what we delivered
 
-The original proposal is `report/research_log/proposal.pdf`.
+The original proposal is `report/proposal.pdf`.
 
 - **Market.** The proposal traded gasoline and distillate crack spreads. Those are part B (2010-17). There were too few
   trades to tell the methods apart, so the main test moved to futures butterflies, which give hundreds of trades.
@@ -214,61 +242,10 @@ The original proposal is `report/research_log/proposal.pdf`.
 
 ---
 
-## Walkthrough of the extension
+## Walkthrough
 
-The aim of this project is to see if we can estimate the unknown variables that Bertram assumes to be known, and trade based on them.
-
-To understand the problem, we must first understand Bertram's assumptions. The first is that the market follows an OU
-process. The second is that the variables of this OU process are known and constant. Clearly, the second one is false.
-However, we can approach it by estimating the variables.
-
-The natural choice for the estimation is MLE, and it is reasonable. This project attempts to go beyond that using
-Markov chain Monte Carlo (MCMC), more specifically the Metropolis-Hastings algorithm.
-
-In short, MCMC is used here as follows. At each point in time, we input:
-
-- the fly's latest close and its history so far in the current contract year;
-- a prior from the fly's earlier contract years (counted as 250 sessions);
-- the current draw of each of the 500 chains.
-
-Each chain then proposes new values of $\kappa, \mu, \sigma, \beta$, which are accepted with probability
-$\min\left(1, \frac{p(\text{new} \mid \text{data})}{p(\text{current} \mid \text{data})}\right)$, the ratio of their
-posteriors given the historical data. The 500 chains give 500 draws of the parameters.
-
-These parameters may seem non-obvious, and that is because they are. A standard OU process follows
-$dX_t = \kappa (\mu - X_t)\,dt + \sigma\,dW_t$. However, inspired by Zhang (2020), we recognize that the market
-experiences moments (clusters) of volatility, and that the variables themselves change slowly. Hence we tweak the
-function as follows: $dX_t = \kappa (\mu - X_t)\,dt + \sigma r_t^\beta\,dW_t$, where $r_t$ is recent volatility over
-long-run volatility (an average of $|\Delta X|$ with a half-life of 10 sessions, over one with a half-life of 125
-sessions). Essentially, this lets us incorporate the clustering of volatility by scaling $\sigma$ up when volatility has
-been greater than usual. This is not the main focus of the project and is hence not explored in depth. However, it does
-provide a better fit to the market, allowing us to execute Bertram's method better.
-
-Now we begin to fit the market. We decided to use butterfly spreads. These spreads are downloaded using the futspread
-library, which can be found here: https://github.com/DataDrivenMethods/futspread
-
-The reason for butterfly spreads is that
-
-$$\lim_{d \rightarrow 0} \frac{C(t-d) - 2C(t) + C(t+d)}{d^2} = \frac{d^2C}{dt^2}$$
-
-Hence, we are trading the curvature of the futures curve, which is known to be mean reverting. Intuitively, it should be
-mean reverting, especially since we are only considering commodities, which face shortages, low demand, high demand,
-etc. The one problem with trading these assets is the small edge. Of course, a less intuitive mean-reverting pair could
-offer larger potential profit. However, since everyone knows these futures are coupled, they won't change too much in
-price compared to one another. Still, when we attempted to use cointegration to find strong pairs to trade, we
-essentially only captured random matches: at 95% confidence, 100 pairs gave 5 cointegrated assets, which is what chance
-alone gives. Further, the investigation showed that these assets stopped being cointegrated the moment our sample ended.
-
-Once these assets are set, MLE is quite simple: pick the best-fit variables and plug them into Bertram's equation. If
-Bertram says to trade (the spread is beyond his band), trade. MCMC is more complex: take the 500 MCMC draws, and if 50%
-of them agree that you should trade (the spread is beyond the band), trade. The 50% was picked through a sensitivity
-analysis on 2000-10 (training data only). To run this analysis, call `python scripts/04_extend.py D`.
-
-From a high level, this is how the entire model works. A large amount of testing, failing, trying new methods, etc. went
-into this model. Some of that code is now omitted, as it is not relevant to the user, but some of it is kept. One of
-those is crack spreads. In general, we found that the mean reversion of crack spreads is too slow for any meaningful
-trading signal. That is, it does mean revert; however, the reversion speed $\kappa$ is so low that there are very few
-trades per year, and the edge is not large enough to justify it.
+- Replication: `report/replication_walkthrough.md`.
+- Extension, starting from its objective: `report/extension_walkthrough.md`.
 
 ---
 
@@ -290,10 +267,9 @@ src/project/               all logic
   evaluation.py              backtest of A and B; Sharpe, HAC t, bootstrap intervals, break-even, drawdowns
   plotting.py                every figure
   futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
-notebooks/                 exploration only (none committed)
-tests/                     formulas, MLE and MCMC recovery, statistics, margin, scaling, no look-ahead
-results/                   replication/ and extension/, each tables/ and figures/ (map in results/README.md)
-report/                    replication write-up, frozen test specifications (freeze/), research log
+tests/                     148 tests (see Tests)
+results/                   replication/ and extension/, each tables/ and figures/ (map above)
+report/                    the proposal and the two walkthroughs (replication, extension)
 ```
 
 ---
@@ -303,5 +279,12 @@ report/                    replication write-up, frozen test specifications (fre
 - **Fills.** Settlement prices stand in for fills shortly before the close.
 - **Universe.** Liquid delivery months and the market list are fixed on data up to 2017.
 - **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
+- **Band and exit.** Bertram's band is optimal for a trade from -m to +m. We exit at the centre mu, so our band is
+  not exactly optimal for our exit.
 - **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
   zero out of sample, MCMC from MLE is not.
+
+## References
+
+- Bertram, W. K. (2010). Analytic solutions for optimal statistical arbitrage trading. *Physica A*, 389(11), 2234-2243.
+- Zhang, G. (2020). Pairs Trading with Nonlinear and Non-Gaussian State Space Models. arXiv preprint arXiv:2005.09794.
