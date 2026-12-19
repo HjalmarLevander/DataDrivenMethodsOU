@@ -35,3 +35,13 @@ def test_episodes_finds_the_two_deepest_separate_drawdowns():
     (p1, t1, d1), (p2, t2, d2) = E.episodes(eq)
     assert (p1, t1) == (eq.index[1], eq.index[2]) and np.isclose(d1, -0.2)
     assert (p2, t2) == (eq.index[5], eq.index[6]) and np.isclose(d2, -0.1)
+
+
+def test_paired_sharpe_detects_a_large_real_difference():
+    """Restored from the checkpoint (ledoit_wolf_sharpe_test, now paired_sharpe): a book with annual Sharpe about 3
+    against one with 0 over 8 years: the 90% interval of the difference excludes 0."""
+    rng = np.random.default_rng(0)
+    i = pd.bdate_range("2018-01-01", periods=2000)
+    good, bad = pd.Series(rng.normal(0.002, 0.01, 2000), i), pd.Series(rng.normal(0.0, 0.01, 2000), i)
+    d, lo, hi = E.paired_sharpe(good, bad)
+    assert lo > 0 and lo < d < hi

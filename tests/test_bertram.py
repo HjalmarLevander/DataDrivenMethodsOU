@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from project import models as M
 
@@ -51,3 +52,36 @@ def test_return_mean_is_the_rate_for_symmetric_bands():
     assert np.isclose(M.return_mean(-0.4, 0.4, c, alpha, eta), M.rate(0.4, alpha, s, c))
     for m in (0.1, 0.4, 1.0):        # the paper's E[T] (eq. 9, asymmetric form) = the symmetric form used everywhere else
         assert np.isclose(M.trade_length_mean(-m, m, alpha, eta), M.expected_cycle_time(m, alpha, s), rtol=1e-12)
+
+
+# ---- restored from the checkpoint's tests/test_core.py (commit 3e0ca1c), ported from ouspread to project.models ----
+
+@pytest.mark.parametrize("s,c,expected", [(0.02, 0.003, 0.012479), (0.01, 0.001, 0.005417),
+                                          (0.03, 0.006, 0.020718), (0.02, 0.012, 0.020668)])
+def test_m_star_known_values_and_table(s, c, expected):
+    """Regression values of the first-order condition; the fast table m_star agrees with the exact root to 0.1%."""
+    exact = M.m_star_foc(s, c)
+    assert exact == pytest.approx(expected, rel=1e-4)
+    assert abs(float(M.m_star(s, c)) - exact) / exact < 1e-3
+
+
+def test_m_star_maximises_the_rate():
+    """m* is the argmax of the objective it claims to maximise (Bertram's return per unit time)."""
+    s, c, kappa = 0.02, 0.003, 0.05
+    m = float(M.m_star(s, c))
+    grid = np.linspace(c / 2 + 1e-6, 5 * s, 4000)
+    assert M.rate(m, kappa, s, c) >= M.rate(grid, kappa, s, c).max() * (1 - 1e-6)
+
+
+def test_m_star_grows_with_cost():
+    ms = [float(M.m_star(0.02, c)) for c in [0.0005, 0.003, 0.01, 0.03]]
+    assert (np.diff(ms) > 0).all()
+
+
+def test_simulation_is_stationary_with_the_right_autocorrelation():
+    """Simulated paths have the stationary sd they were asked for, mean 0, and lag-1 autocorrelation exp(-kappa)."""
+    kappa = np.log(2) / 20
+    y = M.simulate_ou(200_000, kappa, 0.02, np.random.default_rng(0))
+    assert np.std(y) == pytest.approx(0.02, rel=0.03)
+    assert np.mean(y) == pytest.approx(0.0, abs=0.002)
+    assert np.corrcoef(y[:-1], y[1:])[0, 1] == pytest.approx(np.exp(-kappa), abs=0.01)
