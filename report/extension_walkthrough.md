@@ -82,6 +82,15 @@ simulation, and compares them with fixed bands and with Bertram's (2010) rule.
 Our butterflies have calm stretches and volatile stretches, and with a constant $\sigma$ the band is too wide in the
 calm ones and too narrow in the volatile ones.
 
+**We still assume OU.** The fly is still an OU process, and we still trade Bertram's band. Zhang's point is only that
+the shock size can change over time, and letting it change makes our flies fit the OU model better. Each day we take
+today's volatility level and use it in Bertram's formula: his band depends only on the stationary standard deviation
+$s = \sigma / \sqrt{2\kappa}$ and the cost, and we plug in $s\,r_t^\beta$, i.e. we treat $\sigma r_t^\beta$ as
+Bertram's $\sigma$ for that day (`src/project/futures/engine.py`, for every MCMC draw and for the MLE book). This makes
+Bertram slightly less true: his formula assumes $\sigma$ stays constant for the whole trade, while $r_t$ drifts back
+toward 1 (its short average has a half-life of 10 sessions). So the band is a day-by-day approximation, not an exact
+optimum. It works in practice, with the mixed evidence below.
+
 **What is our own.** The form $\sigma r_t^\beta$ is our specification, not Zhang's. Our shock size depends on the
 fly's recent absolute moves relative to their longer-run level ($r_t$ above), not on the level of the spread. $\beta$
 is estimated together with $\kappa, \mu, \sigma$: by MCMC for our book, and by maximum likelihood for the MLE
