@@ -40,7 +40,8 @@ function as follows: $dX_t = \kappa (\mu - X_t)\,dt + \sigma r_t^\beta\,dW_t$, w
 long-run volatility (an average of $|\Delta X|$ with a half-life of 10 sessions, over one with a half-life of 125
 sessions). Essentially, this lets us incorporate the clustering of volatility by scaling $\sigma$ up when volatility has
 been greater than usual. This is not the main focus of the project and is hence not explored in depth. However, it does
-provide a better fit to the market, allowing us to execute Bertram's method better.
+provide a better fit to the market, allowing us to execute Bertram's method better. The section *Time-varying volatility
+(Zhang 2020)* below explains what we took from Zhang and what is our own.
 
 Now we begin to fit the market. We decided to use butterfly spreads. These spreads are downloaded using the futspread
 library, which can be found here: https://github.com/DataDrivenMethods/futspread
@@ -67,3 +68,62 @@ into this model. Some of that code is now omitted, as it is not relevant to the 
 those is crack spreads. In general, we found that the mean reversion of crack spreads is too slow for any meaningful
 trading signal. That is, it does mean revert; however, the reversion speed $\kappa$ is so low that there are very few
 trades per year, and the edge is not large enough to justify it.
+
+## Time-varying volatility (Zhang 2020)
+
+**What Zhang does.** Zhang (2020) models a pairs-trading spread as a state-space model. The spread $x_t$ is not observed
+directly; it follows $x_{t+1} = f(x_t) + g(x_t)\,\eta_t$, where $f$ sets the mean reversion and $g$ sets the size of
+the shocks. In Bertram's OU model $g$ is a constant. Zhang lets it vary: in his heteroskedastic models the shock size
+depends on the spread itself (ARCH-type, e.g. $g = \sqrt{\theta_0 + \theta_1 x_t^2}$), so the spread is calmer at
+some times and wilder at others. He estimates the model by maximum likelihood with a filter, finds the trading bands by
+simulation, and compares them with fixed bands and with Bertram's (2010) rule.
+
+**What we took.** Only the idea: the shock size of a spread is not constant, and a model that lets it move fits better.
+Our butterflies have calm stretches and volatile stretches, and with a constant $\sigma$ the band is too wide in the
+calm ones and too narrow in the volatile ones.
+
+**What is our own.** The form $\sigma r_t^\beta$ is our specification, not Zhang's. Our shock size depends on the
+fly's recent absolute moves relative to their longer-run level ($r_t$ above), not on the level of the spread. $\beta$
+is estimated together with $\kappa, \mu, \sigma$: by MCMC for our book, and by maximum likelihood for the MLE
+benchmark. $\beta = 0$ is Bertram's constant-volatility OU. It was **not in our proposal**; we added it during the
+project and kept it because the flies behave more like an OU process with it.
+
+**Did it help?** Mixed. Compare the MLE book with $\beta$ against the plain MLE book (`C_results.csv`): Sharpe 0.82 vs
+0.61 out of sample (2018-25), but 1.70 vs 1.85 in validation (2011-17). It is not the source of the result, and we do
+not claim it is.
+
+## What we tried that is not in the rule
+
+Each of these is an option in the engine, **off by default**, so the reported results use none of them. Each one
+we kept is covered by the tests: the look-ahead test runs with the option on, and each has its own test.
+
+**Stop loss** (part H, slide 15). Exit once the fly moves against the trade by 2x its distance to the centre. It was
+tried after seeing the 2018-25 drawdowns. Out of sample (2018-25, MCMC) it cut the drawdown a little and gave up more
+return: Sharpe 0.77 to 0.64, return 7.4% to 5.4% a year, max drawdown 20.2% to 16.9%, trades 391 to 431
+(`results/extension/tables/H_exploratory.csv`). Not adopted.
+Run it: `python -m project.futures.engine --start 2018 --end 2025 --method mcmc --lev 40 --set stop=2`. (about 17 minutes on a 10-core laptop; it prints these numbers)
+Test: `tests/test_engine_lookahead.py::test_stop_exits_a_trade_that_runs_away`.
+
+**Equal-risk sizing** (part H, slide 15). Size each trade to the same typical daily dollar move instead of the same
+notional, so a volatile fly gets a smaller position. Tried on 2023-24, the cocoa drawdown. It made the worst stretch
+worse: Sharpe 0.05 to -0.51, return 0.0% to -6.8% a year, max drawdown 21.9% to 26.3% (`H_exploratory.csv`). Not
+adopted.
+Run it: `python -m project.futures.engine --start 2023 --end 2024 --method mcmc --lev 40 --set size=risk risk=0.0013`.
+Test: `tests/test_engine_lookahead.py::test_risk_sizing_gives_every_trade_the_same_daily_move`.
+
+**Re-picking the flies every year.** Instead of one list chosen on data up to 2017, rerun the same random-walk test
+every January on the data up to then. Tried after seeing the edge fade after 2020, to check whether the list had gone
+stale. It did not help: in validation the yearly list did worse than the fixed one, and over 2018-25 it did not restore
+the edge. We removed its code, so this result cannot be rerun from this repo.
+
+**Pausing a market after losses.** Close a market's flies and stop trading it for a year once its losses pass a
+limit. It was built briefly but never run to a result, and was removed. We make no claim about it.
+
+**Crack spreads** (part B) and **cointegration**: see above. Both are mean reverting too slowly, or not reliably enough,
+to trade.
+
+**Earlier models.** Early in the project we built a larger research package (`ouspread`): Kalman and particle filters,
+a moving-centre model, the Schwartz model, a scenario simulator and a first backtester, each with its own tests (114
+tests at the first checkpoint). None of it is used by the final results, so we removed the code and its tests; every
+test of code we still use was kept or rewritten. The old code is in the git history, commit `6977155`.
+
