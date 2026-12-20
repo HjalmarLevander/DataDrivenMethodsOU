@@ -9,9 +9,9 @@ known. In practice they must be estimated, and the estimates are uncertain. Our 
 > do better out of sample, net of costs, than trading it on a single maximum-likelihood estimate (MLE)?**
 
 - **Test:** futures butterflies, traded 2018-25 (held out), with costs and margin.
-- **Measure:** the Sharpe ratio of the daily returns, and the paired difference MCMC - MLE with a 90% interval.
+- **Measure:** the Sharpe ratio of the daily returns, and the difference MLE - MCMC with a 90% interval.
 - **Answer:** no significant difference. Out of sample MCMC has Sharpe 0.77 on 391 trades and MLE 0.82 on 508 trades;
-  the difference is -0.05 [-0.60, +0.50] (`results/extension/tables/C_results.csv`, `C_differences.csv`). Both
+  the difference is +0.05 [-0.79, +0.89] (`results/extension/tables/C_results.csv`, `C_differences.csv`). Both
   books earn money out of sample. The posterior trades less and earns more per trade (6.9 against 5.8 bp).
 
 ## How it works
@@ -123,10 +123,15 @@ Test: `tests/test_engine_lookahead.py::test_risk_sizing_gives_every_trade_the_sa
 **Re-picking the flies every year.** Instead of one list chosen on data up to 2017, rerun the same random-walk test
 every January on the data up to then. Tried after seeing the edge fade after 2020, to check whether the list had gone
 stale. It did not help: in validation the yearly list did worse than the fixed one, and over 2018-25 it did not restore
-the edge. We removed its code, so this result cannot be rerun from this repo.
+the edge (Sharpe 0.65 against 0.77 for MCMC; 0.71 against 0.61 for the plain MLE book). We removed its code, so this
+result cannot be rerun from this repo.
 
 **Pausing a market after losses.** Close a market's flies and stop trading it for a year once its losses pass a
-limit. It was built briefly but never run to a result, and was removed. We make no claim about it.
+limit. It was tried after seeing the 2018-25 drawdowns, on top of the stop loss (2018-25, MCMC, 40x, where the stop
+loss alone has Sharpe 0.64). Pausing a market for a year once it lost 2.5% of the book gave Sharpe 0.28 (21 pauses);
+after 7.5% it gave 0.57 (2 pauses); a 21-session pause after 7.5% gave 0.66, with a deeper drawdown (19.2% against
+16.9%). The pauses closed flies near their worst, usually just before they reverted. We removed its code, so this
+result cannot be rerun from this repo.
 
 **Crack spreads** (part B) and **cointegration**: see above. Both are mean reverting too slowly, or not reliably enough,
 to trade.
