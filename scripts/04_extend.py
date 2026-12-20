@@ -3,13 +3,13 @@
 A  simulated OU: every policy of the proposal on paths with known parameters (no data needed)
 B  crack spreads, 2010-17: the proposal's first market (needs data/processed/ from scripts 01-02; skipped without)
 C  futures butterflies: the MCMC and MLE books on train, validation and out of sample      slides 6, 8, 9, 11, 13, 16
-D  the vote and the size per trade, 2000-10 only                                             slide 7
+D  how the settings were chosen: vote and size on 2000-10, execution settings on 2011-17     slide 7
 E  execution costs: +0 to +3 ticks of slippage                                               slide 12
 F  the two deepest out-of-sample drawdowns, by market                                        slide 10
 G  the trades of 2001-17: win rate, exits, years, markets                                    slides 17-20
 H  exploratory: a stop loss and equal-risk sizing (neither is in the frozen rule)            slide 15
 Parts C-H need the course's futspread package (README, Setup).  The engine runs behind them are made once and saved in
-results/extension/runs/ (about 1.5 hours the first time; seconds after); settings: configs/config.yaml.
+results/extension/runs/ (about 2 hours the first time, an estimate; seconds after); settings: configs/config.yaml.
 Usage: python scripts/04_extend.py [A] [B] [C] [D] [E] [F] [G] [H]   (default: all)
 Output: results/extension/tables/ and figures/, named by part.
 """
@@ -77,14 +77,25 @@ def part_c():
 
 
 def part_d():
+    """How the settings were chosen: the vote and the size per trade on 2000-10, the execution settings on 2011-17.
+    Prints each table and the value with the highest Sharpe; the size is a return / drawdown trade-off, not a maximum."""
     from project.futures import deck as D
     from project.futures import runs
-    runs.ensure([j for j in D.jobs() if j[3].keys() & {"vote", "W"}], njobs=10)
+    runs.ensure([j for j in D.jobs() if j[3].keys() & {"vote", "W", "keep", "delta", "cap"}], njobs=10)
     V, S = D.sweeps()
+    X = D.execution()
     V.round(4).to_csv(T / "D_vote.csv", index=False)
     S.round(4).to_csv(T / "D_size.csv", index=False)
+    X.round(4).to_csv(T / "D_execution.csv", index=False)
     P.sensitivity(V, S, F / "D_sensitivity.png")
-    print(V.round(3).to_string(index=False), S.round(3).to_string(index=False), sep="\n\n")
+    cols = ["trades", "sharpe", "ret_yr", "max_dd", "hac_t", "bp_trade"]
+    print("vote, 2000-10:", V[["vote", *cols]].round(3).to_string(index=False), sep="\n")
+    print(f"  highest Sharpe: vote {D.best(V, None).vote.item():g} (the rule uses {D.config()['flies']['rule']['vote']:g})")
+    print("\nsize per trade, 2000-10:", S[["W", *cols]].round(3).to_string(index=False), sep="\n")
+    print("  no single best size: a larger size earns more, with a lower Sharpe and a deeper drawdown (the rule: 5%)")
+    print("\nexecution, 2011-17:", X[["setting", "value", "ours", *cols]].round(3).to_string(index=False), sep="\n")
+    for k, r in D.best(X, "setting").set_index("setting").iterrows():
+        print(f"  highest Sharpe, {k}: {r.value} (the rule uses {X[(X.setting == k) & X.ours].value.item()})")
 
 
 def part_e():
@@ -106,9 +117,9 @@ def part_f():
                 for r in g.itertuples()]
         r = g.iloc[0]
         P.table(["Market", "Sector", "P&L", "Share of loss"], rows,
-                f"Drawdown {n}: {r.peak:%-d %b %Y} – {r.trough:%-d %b %Y}, {r.depth:.1%} of equity",
-                F / f"F_drawdown_{n}.png", "MCMC book, 2018-25, 40x, frozen rule; P&L from the running peak to the "
-                "trough, split by position from the daily position log", widths=[2.6, 1.3, 1.2, 1.4])
+                f"Drawdown {n}: {r.start:%-d %b %Y} – {r.trough:%-d %b %Y}, {r.depth:.1%} of equity",
+                F / f"F_drawdown_{n}.png", "MCMC book, 2018-25, 40x, frozen rule; P&L from the window's highest close "
+                "to its low; depth from the book's high", widths=[2.6, 1.3, 1.2, 1.4])
     print(Dd.round(3).to_string(index=False))
 
 

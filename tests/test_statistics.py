@@ -1,4 +1,4 @@
-"""The statistics behind the deck: the Sharpe interval, the break-even cost and the drawdown episodes."""
+"""The statistics behind the deck: the Sharpe interval, the Sharpe difference, the break-even cost and the drawdowns."""
 import numpy as np
 import pandas as pd
 
@@ -15,9 +15,11 @@ def test_sharpe_ci_covers_the_truth_with_the_right_width():
     assert abs((hi - lo) - 2 * 1.645 / np.sqrt(8)) < 0.25
 
 
-def test_paired_sharpe_of_a_book_with_itself_is_zero():
+def test_sharpe_difference_of_a_book_with_itself_is_zero():
+    """Each book is resampled on its own, so a book against itself differs by 0, with an interval on both sides."""
     r = pd.Series(np.random.default_rng(1).normal(0.001, 0.01, 1000))
-    assert E.paired_sharpe(r, r) == (0.0, 0.0, 0.0)
+    d, lo, hi = E.sharpe_difference(r, r)
+    assert d == 0.0 and lo < 0 < hi
 
 
 def test_break_even_interpolates_and_extrapolates():
@@ -27,21 +29,22 @@ def test_break_even_interpolates_and_extrapolates():
     assert E.break_even([0, 1], [-0.2, -0.5]) == (0.0, False)
 
 
-def test_episodes_finds_the_two_deepest_separate_drawdowns():
-    """Equity: up, -20% dip, recovery to a new high, -10% dip, recovery, a -5% dip. The two episodes are the 20% and the
-    10% dips, each measured from its own running peak."""
-    eq = pd.Series([100, 110, 88, 100, 120, 130, 117, 135, 140, 133, 145.0],
-                   pd.date_range("2020-01-01", periods=11))
-    (p1, t1, d1), (p2, t2, d2) = E.episodes(eq)
-    assert (p1, t1) == (eq.index[1], eq.index[2]) and np.isclose(d1, -0.2)
-    assert (p2, t2) == (eq.index[5], eq.index[6]) and np.isclose(d2, -0.1)
+def test_drawdown_in_runs_from_the_window_high_and_measures_depth_from_the_book_high():
+    """Equity: a high of 120 in December, a lower high of 118 in January, a low of 96 in June. In a window from
+    January the drawdown runs from the 118 close to the low, and its depth is measured from 120: -20%. A window that
+    holds the December high starts there."""
+    i = pd.to_datetime(["2020-11-02", "2020-12-01", "2020-12-15", "2021-01-15", "2021-03-01", "2021-06-01", "2021-09-01"])
+    eq = pd.Series([100, 120, 110, 118, 105, 96, 115.0], i)
+    start, low, depth = E.drawdown_in(eq, "2021-01-01", "2021-12-31")
+    assert (start, low) == (i[3], i[5]) and np.isclose(depth, -0.2)
+    assert E.drawdown_in(eq, "2020-11-01", "2021-12-31")[:2] == (i[1], i[5])
 
 
-def test_paired_sharpe_detects_a_large_real_difference():
-    """Restored from the checkpoint (ledoit_wolf_sharpe_test, now paired_sharpe): a book with annual Sharpe about 3
+def test_sharpe_difference_detects_a_large_real_difference():
+    """Restored from the checkpoint (ledoit_wolf_sharpe_test, now sharpe_difference): a book with annual Sharpe about 3
     against one with 0 over 8 years: the 90% interval of the difference excludes 0."""
     rng = np.random.default_rng(0)
     i = pd.bdate_range("2018-01-01", periods=2000)
     good, bad = pd.Series(rng.normal(0.002, 0.01, 2000), i), pd.Series(rng.normal(0.0, 0.01, 2000), i)
-    d, lo, hi = E.paired_sharpe(good, bad)
+    d, lo, hi = E.sharpe_difference(good, bad)
     assert lo > 0 and lo < d < hi

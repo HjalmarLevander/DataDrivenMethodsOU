@@ -75,7 +75,10 @@ report:
   periods: {train: [2000, 2010], validation: [2011, 2017], oos: [2018, 2025], registered: [2018, 2020]}
   votes: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]      # part D, 2000-10 only
   sizes: [0.025, 0.0333, 0.05, 0.075, 0.1, 0.2]   # part D, 2000-10 only: W
+  execution: {keep: [0.6, 0.7, 0.8, 0.9, 1.0], delta: [0.0, 0.5, 1.0], cap: [10, 20, 40]}   # part D, 2011-17 only
+  execution_slip: 1.0                             # part D: the delta sweep again with this many ticks of slippage charged
   ticks: [0, 1, 2, 3]                             # part E: extra slippage, ticks per contract per side
   stop: 2.0                                       # part H (exploratory): stop at 2x the distance to mu
   sizing: {years: [2023, 2024], risk: 0.0013}     # part H (exploratory): equal-risk sizing over the cocoa drawdown
+  drawdowns: [["2021-01-01", "2021-12-31"], ["2023-06-01", "2024-12-31"]]   # part F (slide 10): lean hogs, cocoa
   bootstrap: {block: 21, n: 2000, seed: 0}        # Sharpe intervals: 21-day blocks, 90%

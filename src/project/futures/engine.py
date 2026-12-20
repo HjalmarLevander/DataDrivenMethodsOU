@@ -437,8 +437,8 @@ def run(start, end, methods=("mcmc", "mle"), lev=None, plot=True, **settings):
               + Y[["trades", "return", "sharpe", "max_dd", "hac_t", "win"]].to_string(float_format="{:.3f}".format))
     if "mcmc" in out:
         for m in [m for m in out if m != "mcmc"]:
-            d, lo, hi = E.paired_sharpe(out["mcmc"]["returns"], out[m]["returns"])
-            print(f"  MCMC - {m.upper()} Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (paired 21-day block bootstrap)")
+            d, lo, hi = E.sharpe_difference(out[m]["returns"], out["mcmc"]["returns"])
+            print(f"  {m.upper()} - MCMC Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (21-day block bootstrap of each book)")
     print(f"  time {time.time() - t0:.0f} s")
     if plot:
         paths.ensure()

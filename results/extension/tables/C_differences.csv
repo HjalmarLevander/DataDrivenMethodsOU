@@ -1,9 +1,9 @@
 period,difference,sharpe_diff,lo,hi
-train,MCMC - MLE,0.0919,-0.0889,0.2807
-train,"MCMC - MLE, no β",0.1988,0.0185,0.3743
-validation,MCMC - MLE,0.0359,-0.1266,0.1986
-validation,"MCMC - MLE, no β",-0.1122,-0.4022,0.1507
-oos,MCMC - MLE,-0.0489,-0.5952,0.5044
-oos,"MCMC - MLE, no β",0.1671,-0.2238,0.5222
-registered,MCMC - MLE,-0.0499,-0.6214,0.5287
-registered,"MCMC - MLE, no β",0.118,-0.4492,0.659
+train,MLE - MCMC,-0.0918,-0.6421,0.5021
+train,"MLE, no β - MCMC",-0.1988,-0.7771,0.3964
+validation,MLE - MCMC,-0.0358,-0.831,0.7478
+validation,"MLE, no β - MCMC",0.1122,-0.6511,0.8913
+oos,MLE - MCMC,0.0489,-0.7889,0.8933
+oos,"MLE, no β - MCMC",-0.167,-0.9895,0.6316
+registered,MLE - MCMC,0.0499,-1.1085,1.2687
+registered,"MLE, no β - MCMC",-0.1179,-1.2069,1.0056

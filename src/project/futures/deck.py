@@ -33,6 +33,8 @@ def jobs():
     return ([(*y, BOOKS, {}) for y in PERIODS.values()]
             + [(*tr, ("mcmc",), {"vote": v}) for v in REP["votes"]]
             + [(*tr, ("mcmc",), {"W": w}) for w in REP["sizes"]]
+            + [(*va, ("mcmc",), {k: v}) for k, vals in REP["execution"].items() for v in vals]
+            + [(*va, ("mcmc",), {"delta": v, "slip": REP["execution_slip"]}) for v in REP["execution"]["delta"]]
             + [(*y, BOOKS, {"slip": t}) for y in (va, oos) for t in TICKS]
             + [(*oos, ("mcmc",), {"stop": REP["stop"]}), (*SIZING, ("mcmc",), {}),
                (*SIZING, ("mcmc",), {"size": "risk", "risk": RISK_10X})])
@@ -59,13 +61,14 @@ def results():
 
 
 def differences():
-    """MCMC minus each MLE book: Sharpe difference with its 90% paired block-bootstrap interval, per period."""
+    """Each MLE book minus MCMC: Sharpe difference with its 90% interval, each book block-bootstrapped on its own, per
+    period (slide 13)."""
     out = []
     for period, years in PERIODS.items():
         r = {m: runs.returns(book(years, m)["daily"]) for m in BOOKS}
         for m in ("mle", "mle0"):
-            d, lo, hi = E.paired_sharpe(r["mcmc"], r[m], **BOOT)
-            out.append({"period": period, "difference": f"MCMC - {NAME[m]}", "sharpe_diff": d, "lo": lo, "hi": hi})
+            d, lo, hi = E.sharpe_difference(r[m], r["mcmc"], **BOOT)
+            out.append({"period": period, "difference": f"{NAME[m]} - MCMC", "sharpe_diff": d, "lo": lo, "hi": hi})
     return pd.DataFrame(out)
 
 
@@ -88,13 +91,39 @@ def equity(years, books=("mcmc", "mle")):
     return {m: book(years, m)["daily"].equity for m in books}
 
 
-# ------------------------------------------------------------------------------- part D: vote and size (slide 7)
+# ------------------------------------------------------------------------------- part D: how the settings were chosen
 def sweeps():
     """The MCMC book on 2000-10 (training data only) at each vote and each size per trade, at the 10x cap."""
     tr = PERIODS["train"]
     V = pd.DataFrame([{"vote": v, **runs.rows(runs.books(*tr, ("mcmc",), vote=v)["mcmc"])} for v in REP["votes"]])
     S = pd.DataFrame([{"W": w, **runs.rows(runs.books(*tr, ("mcmc",), W=w)["mcmc"])} for w in REP["sizes"]])
     return V, S
+
+
+def execution():
+    """The MCMC book on 2011-17 (validation) with one execution setting changed at a time: the fill rule (keep), the
+    slippage allowance in the band (delta, ticks) and a cap on the sessions in a trade (cap; the rule has none).
+    Each table includes the rule's own value (ours = True).  The allowance only pays off when fills slip, so its sweep
+    is repeated with report.execution_slip ticks of slippage charged."""
+    va, flies = PERIODS["validation"], config()["flies"]["rule"]
+    rows = []
+    for k, vals in REP["execution"].items():
+        for v in sorted(set(vals) | ({flies[k]} if flies[k] is not None else set()), key=float) + (
+                [None] if flies[k] is None else []):
+            st = {} if v == flies[k] else {k: v}
+            rows.append({"setting": k, "value": "none" if v is None else v, "ours": v == flies[k],
+                         **runs.rows(runs.books(*va, ("mcmc",), **st)["mcmc"])})
+    slip = REP["execution_slip"]
+    for v in sorted(set(REP["execution"]["delta"]) | {flies["delta"]}):
+        st = {"slip": slip} | ({} if v == flies["delta"] else {"delta": v})
+        rows.append({"setting": f"delta, +{slip:g} tick charged", "value": v, "ours": v == flies["delta"],
+                     **runs.rows(runs.books(*va, ("mcmc",), **st)["mcmc"])})
+    return pd.DataFrame(rows)
+
+
+def best(D, by):
+    """The row with the highest Sharpe for each value of `by` (a column), or of the whole table if by is None."""
+    return D.loc[D.groupby(by).sharpe.idxmax()] if by else D.loc[[D.sharpe.idxmax()]]
 
 
 # ---------------------------------------------------------------------------------- part E: costs (slide 12)
@@ -132,19 +161,21 @@ def costs():
 
 # ------------------------------------------------------------------------------ part F: the drawdowns (slide 10)
 def drawdowns(m="mcmc", floor=15e3):
-    """The two deepest out-of-sample drawdowns of the book: each market's P&L from the peak to the trough (the daily
-    position log, exact), markets that lost more than `floor` dollars shown alone."""
+    """The two drawdowns of slide 10, one per window of report.drawdowns: each market's P&L from the window's highest
+    close to its low (the daily position log, exact), markets that lost more than `floor` dollars shown alone.  depth:
+    the drawdown at the low, from the book's highest close so far."""
     b = book(PERIODS["oos"], m)
     eq, P = b["daily"].equity, b["positions"]
     out = []
-    for n, (pk, tr, depth) in enumerate(E.episodes(eq), 1):
-        w = P[(P.date > pk) & (P.date <= tr)]
+    for n, (lo, hi) in enumerate(REP["drawdowns"], 1):
+        start, tr, depth = E.drawdown_in(eq, lo, hi)
+        w = P[(P.date > start) & (P.date <= tr)]
         by = w.groupby(w.fly.str.split("[").str[0]).pnl.sum().sort_values()
         total, big = by.sum(), by[by < -floor]
         rows = [{"market": f"{MARKET[t]} ({t})", "sector": SECTOR[t], "pnl": v} for t, v in big.items()]
         rows += [{"market": "All other markets", "sector": "", "pnl": by.drop(big.index).sum()},
                  {"market": "Whole drawdown", "sector": "", "pnl": total}]
-        out.append(pd.DataFrame(rows).assign(drawdown=n, peak=pk.date(), trough=tr.date(), depth=depth,
+        out.append(pd.DataFrame(rows).assign(drawdown=n, start=start.date(), trough=tr.date(), depth=depth,
                                              share=lambda d, total=total: d.pnl / total))
     return pd.concat(out, ignore_index=True)
 

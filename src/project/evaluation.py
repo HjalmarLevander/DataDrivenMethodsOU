@@ -75,24 +75,26 @@ def _hac(x, lags=21):
     return float(x.mean() / np.sqrt(v / n))
 
 
-def sharpe_ci(r, block=21, n=2000, seed=0):
-    """90% interval of the annualised Sharpe ratio of daily returns r, resampling 21-day blocks (moving block bootstrap,
-    so the autocorrelation of overlapping trades is kept)."""
+def _block_sharpes(r, block, n, seed):
+    """Annualised Sharpe ratios of n resamples of the daily returns r, each made of 21-day blocks (moving block
+    bootstrap, so the autocorrelation of overlapping trades is kept)."""
     x = np.asarray(r, float)
     st = np.random.default_rng(seed).integers(0, len(x) - block, (n, len(x) // block))
     a = x[(st[:, :, None] + np.arange(block)).reshape(n, -1)]
-    s = a.mean(1) / a.std(1) * np.sqrt(252)
+    return a.mean(1) / a.std(1) * np.sqrt(252)
+
+
+def sharpe_ci(r, block=21, n=2000, seed=0):
+    """90% interval of the annualised Sharpe ratio of daily returns r (moving block bootstrap)."""
+    s = _block_sharpes(r, block, n, seed)
     return float(np.quantile(s, .05)), float(np.quantile(s, .95))
 
 
-def paired_sharpe(x, y, block=21, n=2000, seed=0):
-    """Sharpe(x) - Sharpe(y) on common days, with a 90% interval from resampling 21-day blocks of both together."""
-    i = x.index.intersection(y.index)
-    X = np.c_[x.reindex(i), y.reindex(i)]
-    st = np.random.default_rng(seed).integers(0, len(X) - block, (n, len(X) // block))
-    sr = lambda a: a.mean(0) / a.std(0) * np.sqrt(252)
-    bs = np.array([np.subtract(*sr(X[j])) for j in (st[:, :, None] + np.arange(block)).reshape(n, -1)])
-    return float(np.subtract(*sr(X))), float(np.quantile(bs, .05)), float(np.quantile(bs, .95))
+def sharpe_difference(x, y, block=21, n=2000, seed=0):
+    """Sharpe(x) - Sharpe(y) with a 90% interval, each book resampled on its own (slide 13): y with the resamples of
+    its own sharpe_ci (`seed`), x with `seed + 1`."""
+    d = _block_sharpes(x, block, n, seed + 1) - _block_sharpes(y, block, n, seed)
+    return float(sharpe(x) - sharpe(y)), float(np.quantile(d, .05)), float(np.quantile(d, .95))
 
 
 def book_summary(L, T, r, calls=()):
@@ -179,14 +181,10 @@ def break_even(ticks, sr):
     return (np.nan, False) if s[0] > 0 else (0.0, False)
 
 
-def episodes(eq, n=2):
-    """The n deepest drawdowns, one per episode: (peak date, trough date, depth), the peak being the running high."""
-    out, free = [], pd.Series(True, eq.index)
+def drawdown_in(eq, lo, hi):
+    """A drawdown inside the window lo..hi (slide 10): (start, low, depth).  low: the day in the window furthest below
+    the book's highest close so far; start: the highest close in the window before it; depth: the drawdown at the low,
+    measured from the book's highest close so far."""
     dd = eq / eq.cummax() - 1
-    for _ in range(n):
-        tr = dd[free].idxmin()
-        pk = eq[:tr].idxmax()
-        back = eq[tr:][eq[tr:] >= eq[pk]]
-        free[pk:(back.index[0] if len(back) else eq.index[-1])] = False
-        out.append((pk, tr, dd[tr]))
-    return sorted(out)
+    low = dd[lo:hi].idxmin()
+    return eq[lo:low].idxmax(), low, float(dd[low])
