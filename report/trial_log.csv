@@ -1,0 +1,378 @@
+timestamp,method,period,params,sharpe,trades,trades_per_yr,note
+pre-2026-12-12,mcmc,test,live_test_both_lev10,1.67,388,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mle,test,live_test_both_lev10,1.78,470,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_lev10,1.67,388,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_lev25_m0.02,1.64,389,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_lev25_m0.03,1.64,389,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_lev25_m0.04,1.64,389,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_vote0.6,1.36,287,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_vote0.7,1.39,221,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_vote0.8,1.12,169,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,test,live_test_vote0.9,0.92,106,,"pre-protocol engine run, 2011-17 seen"
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=none h0=0 q=0.0,1.1432,628,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=none h0=0 q=0.0,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=2 q=0.5,1.1034,569,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=2 q=0.5,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=2 q=0.8,1.1201,583,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=2 q=0.8,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=3 q=0.5,1.1275,521,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=3 q=0.5,1.4287,495,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=3 q=0.8,1.1216,546,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=3 q=0.8,1.4451,501,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=4 q=0.5,1.0794,462,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=4 q=0.5,1.4239,484,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=4 q=0.8,1.1397,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=4 q=0.8,1.4252,494,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=6 q=0.5,1.0443,383,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=6 q=0.5,1.3659,435,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mc h0=6 q=0.8,1.062,427,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mc h0=6 q=0.8,1.4097,475,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mle h0=2 q=0.0,1.1061,526,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mle h0=2 q=0.0,1.443,502,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mle h0=3 q=0.0,1.099,455,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mle h0=3 q=0.0,1.4208,481,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mle h0=4 q=0.0,1.0597,390,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mle h0=4 q=0.0,1.416,456,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,hl_filter.csv: rule=mle h0=6 q=0.0,0.9811,291,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,hl_filter.csv: rule=mle h0=6 q=0.0,1.1447,357,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=base,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=base,1.1432,628,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mc_E,1.2043,521,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mc_E,1.0159,749,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mc_Esd,1.1012,349,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mc_Esd,1.0393,557,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mc_q80,1.3247,445,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mc_q80,1.1212,643,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mle_E,1.3404,742,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mle_E,0.7901,1010,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mle_Esd,1.333,558,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mle_Esd,0.9078,788,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,tau_exit.csv: rule=mle_q80,1.2422,629,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,tau_exit.csv: rule=mle_q80,0.8968,875,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=21,1.3096,756,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=21,0.6658,861,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=42,1.5794,586,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=42,1.0148,693,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=63,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=63,1.1432,628,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=100,1.5724,461,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=100,1.1282,585,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=150,1.5755,432,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=150,1.1079,568,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,cap_sweep.csv: cap=none,1.5933,409,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,cap_sweep.csv: cap=none,1.179,555,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0 sizer=eq W=0.05 slip=0.0,1.3329,664,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0 sizer=eq W=0.05 slip=1.0,0.4408,664,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0 sizer=eq W=0.05 slip=0.0,1.6529,1230,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0 sizer=eq W=0.05 slip=1.0,0.5544,1229,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0 sizer=eq W=0.05 slip=0.0,1.0513,845,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0 sizer=eq W=0.05 slip=1.0,0.029,845,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.2741,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.7606,511,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.8834,964,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,1.0217,962,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.2766,671,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.3951,668,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0* sizer=eq W=0.05 slip=0.0,1.3496,647,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0* sizer=eq W=0.05 slip=1.0,0.4972,646,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0* sizer=eq W=0.05 slip=0.0,1.6511,1203,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0* sizer=eq W=0.05 slip=1.0,0.5782,1203,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0* sizer=eq W=0.05 slip=0.0,1.0578,827,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0* sizer=eq W=0.05 slip=1.0,0.0518,827,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.4114,500,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.7866,499,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.8713,948,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,1.0152,946,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.2685,663,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0* sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.387,662,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=0.0,1.4441,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=1.0,0.7629,506,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=0.0,1.6326,889,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=1.0,0.8833,889,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=0.0,1.1432,628,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0.5 sizer=eq W=0.05 slip=1.0,0.4165,628,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.3213,425,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.8421,424,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.7172,750,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,1.0284,750,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.2254,518,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=0.5 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.5595,518,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=1 sizer=eq W=0.05 slip=0.0,1.2356,392,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=1 sizer=eq W=0.05 slip=1.0,0.7005,392,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=1 sizer=eq W=0.05 slip=0.0,1.5564,684,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=1 sizer=eq W=0.05 slip=1.0,0.9608,684,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=1 sizer=eq W=0.05 slip=0.0,1.1494,494,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=1 sizer=eq W=0.05 slip=1.0,0.5748,494,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.3105,346,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.8285,346,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.6502,597,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,1.0728,597,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.1907,417,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=1 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.6676,417,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=2 sizer=eq W=0.05 slip=0.0,1.0048,264,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=2 sizer=eq W=0.05 slip=1.0,0.6203,264,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=2 sizer=eq W=0.05 slip=0.0,1.5762,425,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=2 sizer=eq W=0.05 slip=1.0,1.1978,425,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=2 sizer=eq W=0.05 slip=0.0,1.0175,337,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=2 sizer=eq W=0.05 slip=1.0,0.5959,337,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,0.9782,245,,pre-protocol replay study
+pre-2026-12-12,mcmc,test,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.7811,246,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.5953,385,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,1.2467,385,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=0.0,1.0252,293,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,slippage.csv: delta=2 sizer=score mc cal W=0.1 WMAX=0.1 h=q25 slip=1.0,0.6321,293,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=1.0,2.3952,726,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=3.0,2.3808,731,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=5.0,2.3276,738,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=10.0,2.1668,747,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=26.6,1.7171,750,,pre-protocol replay study
+pre-2026-12-12,mcmc,train,lev_curve.csv: M=50.0,1.5074,750,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=1.0,1.3807,501,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=3.0,1.3705,502,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=5.0,1.39,508,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=10.0,1.3816,514,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=26.6,1.2254,518,,pre-protocol replay study
+pre-2026-12-12,mcmc,train-wf,lev_curve.csv: M=50.0,0.9726,518,,pre-protocol replay study
+2026-12-12T17:45:22,mle,train,vote=- k=0.5 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1994,1599,146.5,
+2026-12-12T17:46:03,mle,train,vote=- k=0.7 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1214,1292,118.4,
+2026-12-12T17:46:44,mle,train,vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.0573,916,83.9,
+2026-12-12T17:47:26,mle,train,vote=- k=1.3 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2108,640,58.6,
+2026-12-12T17:48:09,mle,train,vote=- k=1.6 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1763,419,38.4,
+2026-12-12T17:48:49,mle,train,vote=- k=2.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.8176,260,23.8,
+2026-12-12T17:49:33,mle,train,vote=- k=2.5 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.4314,131,12.0,
+2026-12-12T17:50:13,mle,train,vote=- k=3.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.0746,74,6.8,
+2026-12-12T18:04:30,mcmc,train,vote=0.6 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2658,684,62.7,
+2026-12-12T18:04:54,mcmc,train,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2856,805,73.8,
+2026-12-12T18:05:00,mcmc,train,vote=0.3 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1017,1072,98.2,
+2026-12-12T18:05:03,mcmc,train,vote=0.4 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1799,922,84.5,
+2026-12-12T18:05:07,mcmc,train,vote=0.7 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.1251,579,53.1,
+2026-12-12T18:05:09,mcmc,train,vote=0.9 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.5892,351,32.2,
+2026-12-12T18:05:19,mcmc,train,vote=0.8 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.7663,457,41.9,
+2026-12-12T18:22:26,mcmc,train,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2856,805,73.8,re-run for logging
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=120 case=none,11.29556454153479,146,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=120 case=none,11.601338886277944,156,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=120 case=mean,5.021789566028106,148,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=120 case=mean,5.313417890248436,157,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=120 case=vol,10.835390223198154,189,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=120 case=vol,10.754119145084545,201,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=120 case=t4,12.272241704744687,131,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=120 case=t4,12.645431077331597,137,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=250 case=none,14.183087703182283,463,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=250 case=none,14.357850811549657,468,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=250 case=mean,7.141456613772476,370,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=250 case=mean,7.051996884313107,368,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=250 case=vol,13.88561697859552,586,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=250 case=vol,13.705380857616547,619,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=250 case=t4,13.754062349286409,381,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=250 case=t4,13.383778908708404,388,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=500 case=none,17.43211551431978,1070,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=500 case=none,17.72171574896651,1086,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=500 case=mean,9.203567229555468,763,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=500 case=mean,9.172171680063249,768,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=500 case=vol,14.894770495113331,1340,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=500 case=vol,15.078003258690497,1401,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=3 year_len=500 case=t4,14.896768323545443,920,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=3 year_len=500 case=t4,15.07878488534581,943,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=120 case=none,6.369032894101845,62,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=120 case=none,7.763171242149465,102,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=120 case=mean,2.3217843097395887,76,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=120 case=mean,2.212878829446751,107,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=120 case=vol,7.268418698344979,76,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=120 case=vol,9.333180708348403,119,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=120 case=t4,6.11317347672625,57,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=120 case=t4,7.323791581258737,97,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=250 case=none,9.938658602931222,226,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=250 case=none,10.016507662254195,258,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=250 case=mean,3.666508518926834,202,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=250 case=mean,3.802398264825077,221,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=250 case=vol,9.943701989402294,324,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=250 case=vol,10.433766154716274,359,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=250 case=t4,11.337106345935098,238,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=250 case=t4,11.51093898657757,259,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=500 case=none,10.666582630548485,541,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=500 case=none,10.555212146406259,574,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=500 case=mean,5.755590696797081,406,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=500 case=mean,5.8375869188513185,432,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=500 case=vol,11.287876447702377,709,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=500 case=vol,11.467129459583841,778,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=10 year_len=500 case=t4,11.726518037904132,495,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=10 year_len=500 case=t4,11.465795053636665,525,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=120 case=none,3.0771716421489805,32,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=120 case=none,2.413811473485846,48,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=120 case=mean,1.1377778149536943,40,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=120 case=mean,-1.5418059350395967,58,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=120 case=vol,1.9191547815389045,49,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=120 case=vol,1.1945274352132593,73,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=120 case=t4,0.9622079513021239,41,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=120 case=t4,1.2048752670773382,53,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=250 case=none,3.137685738346737,64,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=250 case=none,3.588704369506954,113,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=250 case=mean,0.40553391864591504,73,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=250 case=mean,0.4500314623702732,112,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=250 case=vol,3.6451289961754862,112,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=250 case=vol,3.3520963099367145,156,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=250 case=t4,3.9672076271463883,76,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=250 case=t4,4.441567771312454,112,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=500 case=none,3.8762658864644224,127,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=500 case=none,4.979562392598956,222,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=500 case=mean,0.9088329435646565,113,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=500 case=mean,1.8167151906203327,194,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=500 case=vol,4.863148767200273,202,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=500 case=vol,5.289386774348314,318,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=40 year_len=500 case=t4,4.21512694727763,128,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=40 year_len=500 case=t4,4.858145844377831,224,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=120 case=none,-2.095251392238992,28,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=120 case=none,-1.820973131414802,35,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=120 case=mean,-1.269814462140822,35,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=120 case=mean,-2.0792815407059155,41,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=120 case=vol,-3.273327853927196,33,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=120 case=vol,-3.0433500553868362,42,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=120 case=t4,-2.5109568367429005,30,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=120 case=t4,-3.859141526781792,39,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=250 case=none,-0.3470433613981881,38,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=250 case=none,-0.7408706645237478,42,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=250 case=mean,-0.7017277981294788,47,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=250 case=mean,-1.6916643544281824,53,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=250 case=vol,-0.6398685232267816,51,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=250 case=vol,-0.6892217863178683,60,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=250 case=t4,-0.38129263515749195,39,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=250 case=t4,-1.3864975729508584,44,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=500 case=none,0.7458657750074811,39,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=500 case=none,0.28945003640548606,53,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=500 case=mean,0.15914217658508592,42,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=500 case=mean,-0.6215120388547627,60,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=500 case=vol,-0.47229832610292594,53,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=500 case=vol,-1.2433892283785044,80,,diagnostic simulation
+2026-12-12T19:49:35,mcmc,sim,half_life=500 year_len=500 case=t4,-1.175205941558228,41,,diagnostic simulation
+2026-12-12T19:49:35,mle,sim,half_life=500 year_len=500 case=t4,-1.5046835453466991,54,,diagnostic simulation
+2026-11-26,"engine (plain posterior, then MLE)",2000-10 + 2011-17,"instrument choice: calendar spreads vs butterflies (420 combos, 35 markets; Oct 25 sweep + Nov 26 overnight)",,,,config decision: switched from spreads to butterflies; compared on discovery 2000-10 AND the 2011-17 holdout (both seen)
+2026-12-12T21:39:49,mcmc,train,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2856,805,73.8,diagnostic: identical re-run to record Part C features
+2026-12-12T21:40:47,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.5 u0=None",2.143,549,49.9,"config (gated replay, Part B)"
+2026-12-12T21:40:50,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.5 u0=0.25",1.2583,333,30.3,"config (gated replay, Part B)"
+2026-12-12T21:40:54,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.5 u0=0.5",1.8066,461,41.9,"config (gated replay, Part B)"
+2026-12-12T21:40:58,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.5 u0=1.0",2.143,549,49.9,"config (gated replay, Part B)"
+2026-12-12T21:41:00,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.8 u0=None",1.0979,255,23.2,"config (gated replay, Part B)"
+2026-12-12T21:41:02,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.8 u0=0.25",0.9909,219,19.9,"config (gated replay, Part B)"
+2026-12-12T21:41:03,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.8 u0=0.5",1.1839,251,22.8,"config (gated replay, Part B)"
+2026-12-12T21:41:05,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.8 u0=1.0",1.0979,255,23.2,"config (gated replay, Part B)"
+2026-12-12T21:41:06,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.9 u0=None",1.064,173,15.7,"config (gated replay, Part B)"
+2026-12-12T21:41:07,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.9 u0=0.25",0.9848,162,14.7,"config (gated replay, Part B)"
+2026-12-12T21:41:08,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.9 u0=0.5",1.0537,172,15.6,"config (gated replay, Part B)"
+2026-12-12T21:41:10,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.9 u0=1.0",1.064,173,15.7,"config (gated replay, Part B)"
+2026-12-12T21:41:11,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.95 u0=None",0.8594,129,11.7,"config (gated replay, Part B)"
+2026-12-12T21:41:12,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.95 u0=0.25",0.8664,125,11.4,"config (gated replay, Part B)"
+2026-12-12T21:41:13,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.95 u0=0.5",0.8594,129,11.7,"config (gated replay, Part B)"
+2026-12-12T21:41:14,mle gated by posterior,train,"replay MLE k1.0 trades, p0=0.95 u0=1.0",0.8594,129,11.7,"config (gated replay, Part B)"
+2026-12-12T21:48:29,mcmc,train,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2856,805,73.8,diagnostic: identical re-run to save raw draws on trade entry days
+2026-12-12T21:48:41,predictive linear,train,C3.6 reverted 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:42,predictive xgb,train,C3.6 reverted 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:42,predictive linear,train,C3.6 stopped 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:43,predictive xgb,train,C3.6 stopped 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:44,predictive linear,train,C3.6 net_bp 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:44,predictive xgb,train,C3.6 net_bp 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:45,predictive linear,train,C3.6 t_exit 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:46,predictive xgb,train,C3.6 t_exit 00-05 -> 06-10,,7923,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:47,predictive linear,train,C3.6 reverted 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:47,predictive xgb,train,C3.6 reverted 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:48,predictive linear,train,C3.6 stopped 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:48,predictive xgb,train,C3.6 stopped 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:49,predictive linear,train,C3.6 net_bp 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:50,predictive xgb,train,C3.6 net_bp 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:51,predictive linear,train,C3.6 t_exit 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T21:48:52,predictive xgb,train,C3.6 t_exit 06-10 -> 00-05,,8641,,"diagnostic (model, no setting chosen)"
+2026-12-12T22:22:56,mcmc,train,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2856,805,73.8,"diagnostic: identical re-run, read-only tracking of open trades"
+2026-12-12T23:04:39,mcmc,oos,vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,0.6178,89,29.0,
+2026-12-12T23:04:59,mle,oos,vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.1479,130,42.4,
+2026-12-12T23:30:19,mcmc,train,selection=experiments/allocation/select_dev.csv:D vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.3275,772,70.8,"config: fly selection rule D (AR(1) on 2000-17 minus negative 2000-17 P&L), development run"
+2026-12-12T23:30:44,mle,train,selection=experiments/allocation/select_dev.csv:D vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.074,900,82.5,"config: fly selection rule D (AR(1) on 2000-17 minus negative 2000-17 P&L), development run"
+2026-12-12T23:32:07,mcmc,test,selection=experiments/allocation/select_dev.csv:D vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.8863,392,54.7,"config: fly selection rule D (AR(1) on 2000-17 minus negative 2000-17 P&L), development run"
+2026-12-12T23:32:31,mle,test,selection=experiments/allocation/select_dev.csv:D vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2406,517,72.2,"config: fly selection rule D (AR(1) on 2000-17 minus negative 2000-17 P&L), development run"
+2026-12-13T00:42:04,mcmc,train,lots=nearest selection=None vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.2377,805,73.8,"config: whole flies, round to nearest with 1.5x risk cap, fixed at entry (development run)"
+2026-12-13T00:42:25,mle,train,lots=nearest selection=None vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.0406,916,83.9,"config: whole flies, round to nearest with 1.5x risk cap, fixed at entry (development run)"
+2026-12-13T00:43:56,mcmc,test,lots=nearest selection=None vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.7391,388,54.1,"config: whole flies, round to nearest with 1.5x risk cap, fixed at entry (development run)"
+2026-12-13T00:44:22,mle,test,lots=nearest selection=None vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.8513,472,65.9,"config: whole flies, round to nearest with 1.5x risk cap, fixed at entry (development run)"
+2026-12-13T01:10:31,mcmc,train,lots=nearest selection=experiments/allocation/select_double.csv:double_strict vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.6879,308,28.3,"config: double_strict fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:10:41,mle,train,lots=nearest selection=experiments/allocation/select_double.csv:double_strict vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.7294,369,33.9,"config: double_strict fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:11:38,mcmc,test,lots=nearest selection=experiments/allocation/select_double.csv:double_strict vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.6592,195,27.2,"config: double_strict fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:11:48,mle,test,lots=nearest selection=experiments/allocation/select_double.csv:double_strict vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.6822,227,31.7,"config: double_strict fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:13:46,mcmc,train,lots=nearest selection=experiments/allocation/select_double.csv:double_loose vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.0776,542,49.7,"config: double_loose fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:14:01,mle,train,lots=nearest selection=experiments/allocation/select_double.csv:double_loose vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,2.015,644,59.0,"config: double_loose fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:15:16,mcmc,test,lots=nearest selection=experiments/allocation/select_double.csv:double_loose vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.6341,298,41.6,"config: double_loose fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T01:15:33,mle,test,lots=nearest selection=experiments/allocation/select_double.csv:double_loose vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,1.7251,357,49.8,"config: double_loose fly selection (AR(1) in 2000-10 and again in 2011-17), whole flies, development run"
+2026-12-13T12:00:13,mcmc,oos,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None markets=None,0.9731,97,31.7,
+2026-12-13T12:06:53,mcmc,oos,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=0.1 markets=None,0.9598,97,31.7,
+2026-12-13T12:07:13,mle,oos,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=0.1 markets=None,0.9159,148,48.3,
+2026-12-13T12:29:07,mcmc,train,lots=nearest selection=None vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=LE,1.0739,23,3.6,smoke test span margin (LE only)
+2026-12-13T12:41:18,mcmc,train,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,2.2164,799,73.2,B span-margin check (cost-reserving fill)
+2026-12-13T12:41:40,mle,train,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,1.9444,947,86.8,B span-margin check (cost-reserving fill)
+2026-12-13T12:43:28,mcmc,test,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,1.9012,403,56.3,B span-margin check (cost-reserving fill)
+2026-12-13T12:43:54,mle,test,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,2.192,537,75.0,B span-margin check (cost-reserving fill)
+2026-12-13T12:57:47,mcmc,oos,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=0.5 k=- lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,0.9731,97,31.7,
+2026-12-13T12:58:10,mle,oos,lots=nearest selection=experiments/allocation/select_dev.csv:B vote=- k=1.0 lev=10 W=0.05 delta=0.5 cap=None margin=None span=1.0 markets=None,0.8552,148,48.3,
+2026-12-15 10:16,mcmc,2006-17,select_fixed_lev10_slip0.0,2.204,799,66.6,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mle,2006-17,select_fixed_lev10_slip0.0,1.976,949,79.1,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mcmc,2006-17,select_fixed_lev10_slip1.0,1.45,799,66.6,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mle,2006-17,select_fixed_lev10_slip1.0,1.155,939,78.2,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mcmc,2006-17,select_annual_lev10_slip0.0,1.624,709,59.1,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mle,2006-17,select_annual_lev10_slip0.0,1.51,903,75.2,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mcmc,2006-17,select_annual_lev10_slip1.0,1.01,707,58.9,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 10:16,mle,2006-17,select_annual_lev10_slip1.0,0.788,902,75.2,"post-hoc annual re-selection, step 3 validation (DECISIONS 2026-12-15)"
+2026-12-15 11:07,mcmc,2018-2020,config,0.973,97,32.3,"part P: P1 periods, frozen config"
+2026-12-15 11:07,mle,2018-2020,config,0.855,148,49.3,"part P: P1 periods, frozen config"
+2026-12-15 11:18,mcmc,2000-2010,config,2.238,805,73.2,"part P: P1 periods, frozen config"
+2026-12-15 11:18,mle,2000-2010,config,2.039,917,83.4,"part P: P1 periods, frozen config"
+2026-12-15 11:18,mcmc,2000-2010,vote0.7,2.105,579,52.6,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:18,mcmc,2000-2010,vote0.6,2.223,684,62.2,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:18,mcmc,2000-2010,vote0.4,2.17,919,83.5,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:19,mcmc,2000-2010,vote0.3,1.99,1060,96.4,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:20,mcmc,2018-2025,selectannual_stop2.0,0.466,392,49.0,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:20,mle,2018-2025,selectannual_stop2.0,-0.035,559,69.9,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:20,mcmc,2018-2025,selectannual,0.645,348,43.5,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:20,mle,2018-2025,selectannual,0.707,490,61.2,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:21,mcmc,2018-2025,config,0.775,391,48.9,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:21,mle,2018-2025,config,0.608,533,66.6,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:21,mcmc,2018-2025,stop2.0,0.644,431,53.9,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:21,mle,2018-2025,stop2.0,0.138,606,75.8,"post-hoc annual re-selection, step 4, run once (DECISIONS 2026-12-15); fixed = frozen list"
+2026-12-15 11:22,mcmc,2011-2017,config,1.739,388,55.4,"part P: P1 periods, frozen config"
+2026-12-15 11:22,mle,2011-2017,config,1.851,472,67.4,"part P: P1 periods, frozen config"
+2026-12-15 11:30,mcmc,2000-2010,vote0.8,1.733,457,41.5,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:37,mcmc,2000-2010,vote0.9,1.558,351,31.9,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:40,mcmc,2011-2017,slip2.0,0.49,388,55.4,part P: P6a cost sensitivity
+2026-12-15 11:40,mle,2011-2017,slip2.0,0.422,470,67.1,part P: P6a cost sensitivity
+2026-12-15 11:40,mcmc,2011-2017,slip1.0,1.096,388,55.4,part P: P6a cost sensitivity
+2026-12-15 11:40,mle,2011-2017,slip1.0,1.168,470,67.1,part P: P6a cost sensitivity
+2026-12-15 11:41,mcmc,2011-2017,vote0.3,2.035,600,85.7,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:41,mcmc,2011-2017,vote0.4,1.796,470,67.1,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:44,mcmc,2011-2017,vote0.6,1.366,287,41.0,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:51,mcmc,2018-2020,slip1.0,0.506,97,32.3,part P: P6a cost sensitivity
+2026-12-15 11:51,mle,2018-2020,slip1.0,0.376,148,49.3,part P: P6a cost sensitivity
+2026-12-15 11:51,mcmc,2018-2020,slip2.0,0.102,97,32.3,part P: P6a cost sensitivity
+2026-12-15 11:51,mle,2018-2020,slip2.0,-0.12,149,49.7,part P: P6a cost sensitivity
+2026-12-15 11:51,mcmc,2018-2020,vote0.3,0.871,198,66.0,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:52,mcmc,2011-2017,vote0.7,1.441,221,31.6,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:54,mcmc,2018-2020,vote0.4,1.276,161,53.7,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 11:59,mcmc,2011-2017,vote0.8,1.152,169,24.1,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 12:00,mcmc,2011-2017,vote0.9,0.928,106,15.1,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 12:00,mcmc,2018-2020,vote0.6,0.675,66,22.0,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 12:01,mcmc,2018-2020,vote0.7,0.921,46,15.3,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 12:01,mcmc,2018-2020,vote0.9,0.247,17,5.7,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 12:01,mcmc,2018-2020,vote0.8,0.747,33,11.0,part P: P3 vote sweep (2018-20 for information only; vote fixed at 0.5 before OOS)
+2026-12-15 18:04,mcmc,2018-2025,market_stop0.01875_stop2.0,0.568,402,50.2,post-hoc market stop 7.5% at 40x
+2026-12-15 18:55,mcmc,2018-2025,market_stop0.01875_market_timeout21_stop2.0,0.664,431,53.9,"post-hoc market stop 7.5% at 40x, 21-session block"
+2026-12-16 01:55,mcmc,2018-2025,slip1.0,0.28,391,48.9,Robustness: execution cost sensitivity
+2026-12-16 01:55,mle,2018-2025,slip1.0,0.114,504,63.0,Robustness: execution cost sensitivity
+2026-12-16 01:55,mcmc,2018-2025,slip2.0,-0.238,385,48.1,Robustness: execution cost sensitivity
+2026-12-16 01:55,mle,2018-2025,slip2.0,-0.508,523,65.4,Robustness: execution cost sensitivity
+2026-12-16 01:55,mcmc,2018-2025,slip3.0,-0.642,382,47.8,Robustness: execution cost sensitivity
+2026-12-16 01:55,mle,2018-2025,slip3.0,-0.974,517,64.6,Robustness: execution cost sensitivity
+2026-12-16 02:11,mleb,2011-2017,config,1.703,454,64.9,Post-hoc fairness check: beta-aware MLE (does not change any setting)
+2026-12-16 02:11,mleb,2018-2025,config,0.824,508,63.5,Post-hoc fairness check: beta-aware MLE (does not change any setting)
+2026-12-16 02:15,mcmc,2011-2017,slip3.0,-0.1,388,55.4,Robustness: execution cost sensitivity
+2026-12-16 02:15,mle,2011-2017,slip3.0,-0.239,468,66.9,Robustness: execution cost sensitivity
+2026-12-16 02:25,mleb,2011-2017,slip1.0,1.025,452,64.6,Robustness: execution cost sensitivity
+2026-12-16 02:26,mleb,2018-2025,slip2.0,-0.286,493,61.6,Robustness: execution cost sensitivity
+2026-12-16 02:26,mleb,2018-2025,slip1.0,0.175,507,63.4,Robustness: execution cost sensitivity
+2026-12-16 02:26,mleb,2018-2025,slip3.0,-0.909,487,60.9,Robustness: execution cost sensitivity
+2026-12-16 02:26,mleb,2011-2017,slip2.0,0.381,456,65.1,Robustness: execution cost sensitivity
+2026-12-16 02:26,mleb,2011-2017,slip3.0,-0.255,455,65.0,Robustness: execution cost sensitivity
+2026-12-16 12:25,mleb,2000-2010,config,2.146,908,82.5,post-hoc fairness check: beta-aware MLE (does not change any setting)

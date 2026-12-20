@@ -1,0 +1,116 @@
+# Frozen configuration for the 2011-17 validation run and the 2018+ out-of-sample run.
+# Written 2026-12-12. Supersedes the draft report/OOS_SPEC.md. Nothing here may change after any 2011-17 run.
+
+code:
+  git_head: b3032cbce21589f39e637b720a24c33d8b172c54   # HEAD at freeze; the engine files below are NOT yet committed
+  commit_required_before_running: true                  # commit these exact files, then record the new hash here
+  commit_after_freeze: "<fill in after commit>"
+  sha256:
+    src/project/futures/live.py: 14fc2f42bf531f7c9ff9f6723fb72e23f5d2d742263bd63e216d58012803e6cd   # 2026-12-13 pm: + cost-reserving fill, --span exchange-style margin
+    src/project/futures/sampler.py: 22cd2c643a2d0a748b558266526ab784c501c05b765a66291f557dc6486ed896
+    src/project/futures/universe.py: 1bdc051299da08e3ac6c36bad68e4322a4b12b16aecc6a24bae010101f7e74b5
+    src/project/futures/mcmc.py: fc5481ebe069dd9eb8b62aab68482655ce973c9b5eb237bc86904b3eda5b1a68
+    results/stage2/selection.csv: a2f2a328a0938420e2bce672d5b745bd1a570f627fca40655bb25af265d9e5ec
+  note: >
+    live.py gained read-only diagnostic options after Phase 1 (--record, --draw-keys, --track-keys). Each was verified
+    to leave trades unchanged (identical re-runs, 805/805 trades). They are off by default and must stay off in the
+    frozen runs.
+
+universe:
+  flies: results/stage2/selection.csv (selected == True), 100 flies chosen on 2000-10 only (AR(1) filter, p < 0.001)
+  used_unchanged_for: [2011-17, 2018+]
+  liquid_months_and_first_notice_gaps: fixed on data <= 2017-12-31 (universe.CUT)
+  known_issue_disclosed: >
+    universe.liquid() uses 2005-17 open interest, which touches the 2011-17 universe (2 selected flies; Dec 7 audit).
+    It is clean for 2018+.
+
+strategies:
+  primary:
+    name: MCMC
+    method: mcmc
+    vote: 0.50                 # chosen on 2000-10 by the plateau rule (Phase 1; plateau 0.3-0.7)
+  benchmark:
+    name: MLE
+    method: mle
+    k: 1.0                     # chosen on 2000-10 by the plateau rule (Phase 1; plateau 0.5-1.6)
+
+shared_rules:
+  posterior: running-vol OU, 500 MH chains kept through the contract year, earlier years scaled to 250 sessions
+  band: Bertram m*(s, c_eff), c_eff = round-trip cost + delta slippage allowance
+  delta_ticks: 0.5             # INHERITED: chosen on 2011-17 before the protocol (disclosed), not re-confirmed on 2000-10
+  keep: 0.80                   # INHERITED: from the Dec 8 study (period not recorded; disclosed)
+  exit: theta (X back at the frozen mu, checked at a close, traded at the next) or the last session kept
+  cap_sessions: null           # INHERITED: no-cap chosen on 2011-17 before the protocol (disclosed)
+  entry_window: start >= 20 sessions into the contract year; no entry within 41 sessions of expiry
+  lots: nearest                # ADDENDUM 2026-12-13: whole flies (n, -2n, n), round to nearest, round down if > 1.5x target,
+                               # fixed at entry; leverage room and volume cap stay hard limits; 0 lots = skip
+  sizing: equal notional, W = 0.05 of the max book per trade, min(W x lev x equity, free notional)
+  leverage: 10.0               # max GROSS notional of all legs / equity
+  participation: 0.10          # fills <= 10% of the thinnest leg's 20-session median volume (middle leg counted twice)
+  cost: 2.5 bp of each leg's notional per side (base); +1 tick per leg per side reported as a sensitivity
+  margin_model: none           # peak leverage and the breaking-leverage table are reported instead
+  margin_oos_primary: 0.10     # ADDENDUM 2026-12-13: maintenance margin = 10% of gross notional (1 / leverage).
+                               # Checked at every close: equity < 0.10 x gross -> MARGIN CALL, every position cut pro rata
+                               # back to the limit at that close (the cut is executed and costed in the run, not just flagged)
+  capital: 1000000
+
+runs:
+  validation:
+    period: test               # contract years expiring 2011-01-01 .. 2017-12-31
+    command: >
+      PYTHONPATH=$HOME/DataDrivenMethodInFinance:src .venv/bin/python -m project.futures.live --period test
+      --method both --vote 0.5 --k 1.0 --lev 10 -v 1 --save experiments/allocation/runs/test
+    report: python experiments/allocation/report_stats.py test experiments/allocation/runs/test
+  out_of_sample:
+    period: oos                # 2018-01-01 .. 2020-12-31; needs the 2017 assert lifted in a separate commit + OOS_CONFIRM=yes
+    command: >
+      OOS_CONFIRM=yes PYTHONPATH=$HOME/DataDrivenMethodInFinance:src .venv/bin/python -m project.futures.live --period oos
+      --method both --vote 0.5 --k 1.0 --lev 10 -v 1 --save experiments/allocation/runs/oos
+    report: python experiments/allocation/report_stats.py oos experiments/allocation/runs/oos
+    # ran 2026-12-12 23:04 (fractional lots, 2000-10 list); output NOT looked at. Kept as the SECONDARY run.
+  out_of_sample_primary:      # ADDENDUM 2026-12-13, decided before anyone looked at any 2018+ output
+    period: oos
+    command: >
+      OOS_CONFIRM=yes PYTHONPATH=$HOME/DataDrivenMethodInFinance:src .venv/bin/python -m project.futures.live --period oos
+      --method both --vote 0.5 --k 1.0 --lev 10 --lots nearest --margin 0.10 -v 1
+      --selection experiments/allocation/select_dev.csv:B --save experiments/allocation/runs/oos_B
+    report: python experiments/allocation/report_stats.py oos experiments/allocation/runs/oos_B --out oos_B --selection experiments/allocation/select_dev.csv:B
+
+addendum_2026-12-13:
+  decided_before_oos: true     # nobody has looked at any 2018+ output (the Dec 12 oos_* files are unread)
+  universe: >
+    PRIMARY = rule B: the same AR(1) filter (pooled within-year DF t, p < 0.001 vs the fly's own 200 random walks),
+    refit on ALL contract years expiring <= 2017 (select_dev.csv column B, 104 flies; 89 shared with the 2000-10 list).
+    No P&L is used. SECONDARY = the 2000-10 list (100 flies), already run on 2018+ with fractional lots.
+  select_dev_csv_sha256: 1525c2b9d732304cc239203bdb7df2e287109aeb315af0ccd5b7df70f64f8616
+  lots: nearest (whole flies) for the primary run
+  unchanged: vote 0.5, k 1.0 (2000-10 plateaus are wide), every other shared rule above
+  rejected_alternatives: >
+    D (B minus flies losing money in 2000-17) and the double filter (2000-10 list AND AR(1) p < 0.05 / 0.001 on
+    2011-17) were run on <= 2017 data. Not adopted: D uses P&L; the double filter lowered Sharpe in both periods.
+
+addendum_2026-12-13_margin:      # written AFTER the primary run's output reported 8 calls under --margin 0.10 (no other number seen)
+  pre_registered_result_kept: --margin 0.10 run (oos_B) stays on record; criterion 4 failed under that rule
+  why_changed: >
+    --margin 0.10 = equity >= 10% of GROSS notional at every close; at the 10x cap that is zero buffer (any loss = call),
+    and the fill did not reserve its entry cost, so a full book sat under the limit by construction. Exchanges margin
+    flies on their own risk, not on gross notional.
+  fixes: fill sizes net of entry cost (all runs); --span exchange-style margin
+  span_rule: >
+    maintenance per lot = point value x 99% quantile of |X_t - X_(t-2)| over the trailing 250 two-session moves
+    (causal, continues from the two previous contract years); initial = 1.1 x maintenance; call if equity <
+    maintenance -> cut all positions pro rata until equity covers initial margin (cut cost paid); new trades need
+    equity >= initial margin of the book + the trade's initial margin + its entry cost
+  dev_check (rule B, 10x, whole lots): 0 calls in 2000-10 and 2011-17; peak margin used 5.1% (MCMC) / 3.8% (MLE) of equity
+  second_oos_run: >
+    OOS_CONFIRM=yes PYTHONPATH=$HOME/DataDrivenMethodInFinance:src .venv/bin/python -m project.futures.live --period oos
+    --method both --vote 0.5 --k 1.0 --lev 10 --lots nearest --span 1 -v 1
+    --selection experiments/allocation/select_dev.csv:B --save experiments/allocation/runs/oos_B_span
+  criterion_4b: zero margin calls under --span 1 (reported next to criterion 4, labelled post hoc)
+
+addendum_2026-12-13_files:       # repository slimmed (commit 9a59b15); frozen files kept byte-identical, hashes unchanged
+  results/stage2/selection.csv: now report/freeze/selection_2000-10.csv (sha256 a2f2a328...e5ec)
+  experiments/allocation/select_dev.csv: now report/freeze/select_dev.csv (sha256 1525c2b9...f616; column B = 2018-20 list)
+  engine: live.py/sampler.py (frozen, commit 6977155) were refactored into engine.py/mcmc.py; checked trade for trade
+          on 2011-17 and on the 2018-20 primary-span run (97 / 148 trades, daily rows identical); both lists are
+          regenerated exactly by `python -m project.futures.select` (select.end 2010-12-31 / 2017-12-31, candidates_end 2010-12-31)

@@ -31,7 +31,7 @@ results/extension/runs/
 experiments/
 notebooks/
 report/research_log/
-report/freeze/
+report/freeze/holdout_2021-25.md
 scripts/*
 !scripts/01_get_data.py
 !scripts/02_build_dataset.py
