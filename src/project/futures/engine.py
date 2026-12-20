@@ -101,8 +101,8 @@ class Fly:
         self.pending = None
         if self.t < self.start or dte_next is None or dte_next > self.last or not ok:
             return
-        c = 2 * self.cost * (abs(y1) + abs(y2))
-        ce = c + self.slip_c
+        c = 2 * self.cost * (abs(y1) + abs(y2))           # round-trip cost, price units
+        ce = c + self.slip_c                               # what the decision uses: cost plus slippage allowance
         if self.method in ("mle", "mle0"):
             if self.method == "mle":
                 est = mle_beta(self.post.W, self.post.N, self.post.L)
@@ -118,14 +118,15 @@ class Fly:
             if side:
                 self.pending = Signal(self.t, side, mu, c, ce, side * (mu - x) - ce, 1.0, np.log(2) / k)
             return
-        k, s, mu, beta = self.post.draws(self.rng)
-        st = s * r ** beta
-        z = (x - mu) / m_star(st, ce)
-        vs, vl = np.mean(z >= 1), np.mean(z <= -1)
-        side = -1 if vs >= vl else 1
-        if max(vs, vl) >= self.vote and trade_ok:
+        k, s, mu, beta = self.post.draws(self.rng)                  # one value per posterior draw
+        s_today = s * r ** beta
+        z = (x - mu) / m_star(s_today, ce)
+        vote_short, vote_long = np.mean(z >= 1), np.mean(z <= -1)  # share of draws beyond each band
+        side = -1 if vote_short >= vote_long else 1
+        vote = max(vote_short, vote_long)
+        if vote >= self.vote and trade_ok:
             mu_m = float(np.median(mu))
-            self.pending = Signal(self.t, side, mu_m, c, ce, side * (mu_m - x) - ce, max(vs, vl), np.log(2) / np.median(k))
+            self.pending = Signal(self.t, side, mu_m, c, ce, side * (mu_m - x) - ce, vote, np.log(2) / np.median(k))
 
 
 @dataclass
@@ -148,21 +149,22 @@ def margin_step(book, maint_per_lot, init_mult):
     """Margin call: if equity < maintenance margin of the open book, cut every position pro rata until equity, after
     paying the cut's cost, covers initial margin (init_mult x maintenance).  maint_per_lot: {fly index: $ per lot}.
     Returns the cost paid (already taken from equity and from each position's P&L)."""
-    m = sum(p.lots * maint_per_lot[i] for i, p in book.open.items())
-    if not book.open or book.equity >= m:
+    maint = sum(p.lots * maint_per_lot[i] for i, p in book.open.items())
+    if not book.open or book.equity >= maint:
         return 0.0
-    C = sum(p.lots * p.lot_cost for p in book.open.values())
-    I = init_mult * m                                      # keep f: E - (1-f) C = f x initial
-    f = min(max((book.equity - C) / (I - C), 0.0), 1.0) if I > C else 0.0
+    close_all = sum(p.lots * p.lot_cost for p in book.open.values())        # cost of closing the whole book
+    initial = init_mult * maint
+    # keep the share f of every position: equity - (1 - f) x close_all = f x initial
+    f = min(max((book.equity - close_all) / (initial - close_all), 0.0), 1.0) if initial > close_all else 0.0
     paid = 0.0
     for p in book.open.values():
-        c = p.lots * (1 - f) * p.lot_cost
+        cost = p.lots * (1 - f) * p.lot_cost
         p.lots *= f
-        p.pnl -= c
-        paid += c
-        book.equity -= c
-        book.marks.append((book.day, p.fly.name, book.G[p.fly.i]["date"][p.f], -c))
-    book.calls.append((book.day, m / (book.equity + (1 - f) * C), 1 - f))
+        p.pnl -= cost
+        paid += cost
+        book.equity -= cost
+        book.marks.append((book.day, p.fly.name, book.G[p.fly.i]["date"][p.f], -cost))
+    book.calls.append((book.day, maint / (book.equity + (1 - f) * close_all), 1 - f))
     return paid
 
 
@@ -226,96 +228,140 @@ class Engine:
         return L, pd.DataFrame(self.trades)
 
     def step(self, day):
-        self.day, eq_prev = day, self.equity                  # equity at the close before
-        today = {i: ix[day] for i, ix in enumerate(self.idx) if day in ix}
-        book = day > self.lo
-        pnl = 0.0
-        # 1. mark and close
-        for i, p in list(self.open.items()):
-            if i not in today:
-                continue
-            fl, g, t = p.fly, self.G[i], today[i]
-            x = g["y1"][t] - g["y2"][t]
-            d = p.sig.side * (x - fl.x) * fl.pv * p.lots              # fl.x is still yesterday's close here
-            p.pnl += d
-            pnl += d
-            self.marks.append((day, fl.name, g["date"][p.f], d))
-            if p.pnl / self.equity < p.worst:
-                p.worst, p.worst_day = p.pnl / self.equity, day
-            if t == p.exit_at or t == fl.n - 1:
-                why = ("stop" if t == p.exit_at and p.reason == "stop" else "target" if t == p.exit_at and
-                       p.sig.side * (fl.x - p.sig.mu) >= 0 else "cap" if t == p.exit_at else "expiry")
-                cx = p.lots * (p.sig.c / 2 * fl.pv + self.slip * 4 * self.tick[fl.tk])
-                pnl -= cx
-                self.marks.append((day, fl.name, g["date"][p.f], -cx))
-                p.pnl -= p.lots * p.sig.c * fl.pv + 2 * self.slip * 4 * self.tick[fl.tk] * p.lots
-                del self.open[i]
-                self.busy[i] = t + 1
-                self.trades.append({"fly": fl.name, "signal": g["date"][p.sig.t], "entry": g["date"][p.f], "exit": day,
-                                        "side": p.sig.side, "x_entry": g["y1"][p.f] - g["y2"][p.f], "mu": p.sig.mu, "pv": fl.pv,
-                                        "vote": p.sig.vote, "hl": p.sig.hl, "notional": p.notional,
-                                        "bp": p.pnl / p.notional * 1e4 if p.notional else np.nan, "lots": p.lots,
-                                        "hold": t - p.f, "why": why, "pnl": p.pnl, "worst": p.worst, "worst_day": p.worst_day,
-                                        "target_lots": p.target})
-            elif p.exit_at < 0 and t > p.f:
-                x0 = g["y1"][p.f] - g["y2"][p.f]                         # the fly at the fill
-                if p.sig.side * (x - p.sig.mu) >= 0 or (self.cap and t - p.f >= self.cap):
-                    p.exit_at = t + 1
-                elif self.stop and p.sig.side * (x - x0) <= -self.stop * abs(p.sig.mu - x0):
-                    p.exit_at, p.reason = t + 1, "stop"                 # moved stop x the distance to target against us
+        """One session: mark the open trades and close those that are due, fill yesterday's signals, then let every
+        fly see today's close (it may signal for tomorrow).  Logs the day once the period has started."""
+        self.day, equity_before = day, self.equity
+        today = {i: ix[day] for i, ix in enumerate(self.idx) if day in ix}      # fly index -> its row today
+        trading = day > self.lo
+        pnl = self.mark_and_close(day, today)
         self.equity += pnl
         if self.model != "none" and self.open:
-            pnl -= margin_step(self, {i: self.maint_lot(i, today.get(i, p.f)) for i, p in self.open.items()}, self.init_mult)
-        # 2. fill yesterday's signals
-        if book:
-            eq0, free = self.equity, self.lev * self.equity - self.gross_open(today)
-            mfree = self.equity - self.init_mult * self.maint(today) if self.model != "none" else np.inf
-            for fl in self.flies:
-                sig = fl.pending
-                if sig is None or fl.i not in today or sig.t < self.busy.get(fl.i, -1) or fl.i in self.open:
-                    continue
-                g, t = self.G[fl.i], today[fl.i]
-                x = g["y1"][t] - g["y2"][t]
-                e1 = sig.side * (sig.mu - x) - sig.ce
-                if not (e1 > 0 and e1 >= self.keep * max(sig.edge0, 0)):
-                    continue
-                want = self.W * self.lev * eq0
-                capv = np.nanmin(g["vol"][sig.t] / np.array([1, 2, 1]))
-                c1 = self.lot_cost(fl, sig)
-                # room per lot, net of the entry cost: gross <= lev x equity, equity >= initial margin of the book
-                room = min(max(free, 0) / (fl.gross + self.lev * c1),
-                           max(mfree, 0) / (self.init_mult * self.maint_lot(fl.i, t) + c1) if self.model != "none" else np.inf)
-                lots = min(want / fl.gross, room)
-                if self.size == "risk":
-                    x = g["y1"][max(sig.t - 60, 0):sig.t + 1] - g["y2"][max(sig.t - 60, 0):sig.t + 1]
-                    sd = np.std(np.diff(x), ddof=1) * fl.pv            # $ one lot moves on a typical day
-                    by_risk = self.risk * eq0 / sd if sd > 0 else 0.0
-                    lots = min(by_risk, room)
-                lots = min(lots, self.part * capv) if np.isfinite(capv) else 0.0
-                target = lots
-                if self.lot_rule == "nearest" and lots > 0:
-                    n = np.floor(lots + 0.5)                     # nearest whole fly (n, -2n, n); 0.5 rounds up
-                    if n > 1.5 * lots:                           # risk cap: never more than 1.5x the target
-                        n = np.floor(lots)
-                    lots = min(n, np.floor(min(room, self.part * capv)))
-                if lots <= 0 or free <= 0:
-                    continue
-                self.open[fl.i] = Position(fl, sig, lots, t, c1, notional=lots * fl.gross, target=target)
-                free -= lots * (fl.gross + self.lev * c1)
-                if self.model != "none":
-                    mfree -= lots * (self.init_mult * self.maint_lot(fl.i, t) + c1)
-                self.equity -= lots * c1
-                pnl -= lots * c1
-                self.marks.append((day, fl.name, g["date"][t], -lots * c1))
-        # 3. each fly learns today's close and may signal for tomorrow
+            maint_per_lot = {i: self.maint_lot(i, today.get(i, p.f)) for i, p in self.open.items()}
+            pnl -= margin_step(self, maint_per_lot, self.init_mult)
+        if trading:
+            pnl = self.fill(day, today, pnl)
+        may_signal = self.lo < day <= self.hi                                   # no new trades after the period
         for i, t in today.items():
-            g, fl = self.G[i], self.flies[i]
-            trade_ok = self.lo < day <= self.hi
-            fl.close(g["y1"][t], g["y2"][t], g["dte"][t + 1] if t + 1 < fl.n else None, g["ok"][t], trade_ok)
-        if book:
-            self.shown *= 1 + self.scale * (self.equity / eq_prev - 1)  # = engine.scaled's equity, day by day
+            g, fly = self.G[i], self.flies[i]
+            dte_next = g["dte"][t + 1] if t + 1 < fly.n else None
+            fly.close(g["y1"][t], g["y2"][t], dte_next, g["ok"][t], may_signal)
+        if trading:
+            self.shown *= 1 + self.scale * (self.equity / equity_before - 1)  # = engine.scaled's equity, day by day
             self.log.append((day, self.equity, pnl, len(self.open), self.gross_open(today), self.maint(today)))
 
+    def mark_and_close(self, day, today):
+        """Mark every open trade to today's close, close the trades due today (a scheduled exit, or the fly's last
+        session) and schedule the exits for tomorrow.  Returns the day's P&L so far ($)."""
+        pnl = 0.0
+        for i, pos in list(self.open.items()):
+            if i not in today:
+                continue
+            fly, g, t = pos.fly, self.G[i], today[i]
+            x = g["y1"][t] - g["y2"][t]
+            move = pos.sig.side * (x - fly.x) * fly.pv * pos.lots              # fly.x is still yesterday's close here
+            pos.pnl += move
+            pnl += move
+            self.marks.append((day, fly.name, g["date"][pos.f], move))
+            if pos.pnl / self.equity < pos.worst:
+                pos.worst, pos.worst_day = pos.pnl / self.equity, day
+            if t == pos.exit_at or t == fly.n - 1:
+                pnl -= self.close_trade(day, i, pos, t)
+            elif pos.exit_at < 0 and t > pos.f:
+                self.schedule_exit(pos, x, t)
+        return pnl
+
+    def schedule_exit(self, pos, x, t):
+        """Exit at the next close once X has reached the centre mu, or the trade has lasted `cap` sessions, or X has
+        moved against the trade by `stop` times its distance to mu at the fill."""
+        side, mu, g = pos.sig.side, pos.sig.mu, self.G[pos.fly.i]
+        x_fill = g["y1"][pos.f] - g["y2"][pos.f]
+        if side * (x - mu) >= 0 or (self.cap and t - pos.f >= self.cap):
+            pos.exit_at = t + 1
+        elif self.stop and side * (x - x_fill) <= -self.stop * abs(mu - x_fill):
+            pos.exit_at, pos.reason = t + 1, "stop"
+
+    @staticmethod
+    def exit_reason(pos, t):
+        """Why a trade closes at close t: its stop, its target (X reached mu), the time cap, or the fly's expiry."""
+        if t != pos.exit_at:
+            return "expiry"
+        if pos.reason == "stop":
+            return "stop"
+        reached_mu = pos.sig.side * (pos.fly.x - pos.sig.mu) >= 0             # at the close that scheduled the exit
+        return "target" if reached_mu else "cap"
+
+    def close_trade(self, day, i, pos, t):
+        """Close a trade at today's close and record it.  Returns the exit cost ($), paid from today's P&L."""
+        fly, g, sig = pos.fly, self.G[i], pos.sig
+        exit_cost = pos.lots * self.lot_cost(fly, sig)
+        self.marks.append((day, fly.name, g["date"][pos.f], -exit_cost))
+        pos.pnl -= pos.lots * sig.c * fly.pv + 2 * self.slip * 4 * self.tick[fly.tk] * pos.lots   # round trip
+        del self.open[i]
+        self.busy[i] = t + 1                                  # signals from before the exit are not filled
+        self.trades.append({"fly": fly.name, "signal": g["date"][sig.t], "entry": g["date"][pos.f], "exit": day,
+                            "side": sig.side, "x_entry": g["y1"][pos.f] - g["y2"][pos.f], "mu": sig.mu, "pv": fly.pv,
+                            "vote": sig.vote, "hl": sig.hl, "notional": pos.notional,
+                            "bp": pos.pnl / pos.notional * 1e4 if pos.notional else np.nan, "lots": pos.lots,
+                            "hold": t - pos.f, "why": self.exit_reason(pos, t), "pnl": pos.pnl, "worst": pos.worst,
+                            "worst_day": pos.worst_day, "target_lots": pos.target})
+        return exit_cost
+
+    def fill(self, day, today, pnl):
+        """Fill yesterday's signals at today's close, in fly order, if enough of the edge is left and there is room
+        under the leverage cap and the margin.  Returns the day's P&L after the entry costs ($)."""
+        equity = self.equity                                  # every new trade is sized on the same equity
+        free_notional = self.lev * self.equity - self.gross_open(today)
+        free_margin = self.equity - self.init_mult * self.maint(today) if self.model != "none" else np.inf
+        for fly in self.flies:
+            sig = fly.pending
+            if sig is None or fly.i not in today or sig.t < self.busy.get(fly.i, -1) or fly.i in self.open:
+                continue
+            g, t = self.G[fly.i], today[fly.i]
+            x = g["y1"][t] - g["y2"][t]
+            edge = sig.side * (sig.mu - x) - sig.ce           # edge left at today's close, net of the decision cost
+            if not (edge > 0 and edge >= self.keep * max(sig.edge0, 0)):
+                continue
+            entry_cost = self.lot_cost(fly, sig)              # $ per lot
+            # lots that fit under the leverage cap (gross <= lev x equity), after paying the entry cost
+            notional_per_lot = fly.gross + self.lev * entry_cost
+            leverage_room = max(free_notional, 0) / notional_per_lot
+            # lots that fit under the margin (equity >= initial margin of the book)
+            margin_room = np.inf
+            if self.model != "none":
+                margin_per_lot = self.init_mult * self.maint_lot(fly.i, t) + entry_cost
+                margin_room = max(free_margin, 0) / margin_per_lot
+            room = min(leverage_room, margin_room)
+            lots, target = self.size_lots(fly, sig, g, equity, room)
+            if lots <= 0 or free_notional <= 0:
+                continue
+            self.open[fly.i] = Position(fly, sig, lots, t, entry_cost, notional=lots * fly.gross, target=target)
+            free_notional -= lots * notional_per_lot
+            if self.model != "none":
+                free_margin -= lots * margin_per_lot
+            self.equity -= lots * entry_cost
+            pnl -= lots * entry_cost
+            self.marks.append((day, fly.name, g["date"][t], -lots * entry_cost))
+        return pnl
+
+    def size_lots(self, fly, sig, g, equity, room):
+        """Lots for a new trade, and the target before rounding: W x lev x equity of notional (size = risk: the same
+        typical daily $ move for every trade), within the room and at most `part` of the thinnest leg's volume on the
+        signal day, then rounded to whole flies."""
+        lots = min(self.W * self.lev * equity / fly.gross, room)
+        if self.size == "risk":
+            start = max(sig.t - 60, 0)
+            x = g["y1"][start:sig.t + 1] - g["y2"][start:sig.t + 1]
+            daily_move = np.std(np.diff(x), ddof=1) * fly.pv  # $ one lot moves on a typical day
+            lots = min(self.risk * equity / daily_move if daily_move > 0 else 0.0, room)
+        thinnest = np.nanmin(g["vol"][sig.t] / np.array([1, 2, 1]))   # flies the thinnest leg's volume allows
+        lots = min(lots, self.part * thinnest) if np.isfinite(thinnest) else 0.0
+        target = lots
+        if self.lot_rule == "nearest" and lots > 0:
+            n = np.floor(lots + 0.5)                          # nearest whole fly (n, -2n, n); 0.5 rounds up
+            if n > 1.5 * lots:                                # never more than 1.5x the target
+                n = np.floor(lots)
+            lots = min(n, np.floor(min(room, self.part * thinnest)))
+        return lots, target
 
 def returns(L, capital, hi):
     """Daily book returns over the period (the wind-down after its last day is dropped)."""
@@ -438,7 +484,9 @@ def run(start, end, methods=("mcmc", "mle"), lev=None, plot=True, **settings):
     if "mcmc" in out:
         for m in [m for m in out if m != "mcmc"]:
             d, lo, hi = E.sharpe_difference(out[m]["returns"], out["mcmc"]["returns"])
-            print(f"  {m.upper()} - MCMC Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (21-day block bootstrap of each book)")
+            _, plo, phi = E.paired_sharpe(out[m]["returns"], out["mcmc"]["returns"])
+            print(f"  {m.upper()} - MCMC Sharpe {d:+.2f}, 90% CI [{lo:+.2f}, {hi:+.2f}] (each book resampled), "
+                  f"[{plo:+.2f}, {phi:+.2f}] (paired)")
     print(f"  time {time.time() - t0:.0f} s")
     if plot:
         paths.ensure()
