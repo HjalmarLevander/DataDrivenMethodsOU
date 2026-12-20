@@ -13,15 +13,13 @@ figure numbers follow the 2009 version of the paper (SSRN 1505073).
 
 ## Setup
 
-Python 3.12.3. Every dependency is pinned in `pyproject.toml`, and `futspread` to the commit every futures result was
-produced with (`3c70e43`).
+Use Python 3.12. pip install gets every package at the version we used. The futures part also needs the course's public futspread package (we used commit 80d9ead) and a WRDS login to download its data. However, any commit should work. 
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 mkdir -p ~/course && git clone https://github.com/DataDrivenMethods/futspread ~/course/futspread
-git -C ~/course/futspread checkout 3c70e43
 export PYTHONPATH=~/course
 ```
 
