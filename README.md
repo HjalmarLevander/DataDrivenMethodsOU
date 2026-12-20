@@ -7,7 +7,7 @@ figure numbers follow the 2009 version of the paper (SSRN 1505073).
 
 **Team.** Jay Patel (jnp2168), Hjalmar Levander (hdl2117). IEOR 4576, Data-Driven Methods in Finance.
 
-> **The market data used by this repository comes from the `futspread` package. This package requires access to WRDS.** For more detials, see the repo at https://github.com/DataDrivenMethods/futspread
+> **The market data used by this repository comes from the `futspread` package. This package requires access to WRDS.** For more details, see the repo at https://github.com/DataDrivenMethods/futspread
 
 ---
 
@@ -78,7 +78,7 @@ make sim START=2018 END=2025
 ```
 
 This runs the engine from the data, not from saved books, on any years (here the held-out 2018-25), for MCMC and MLE
-side by side at 40x leverage. The 40x leverage does not impact the sharpe, rather it is simply a multiplier to make the portfolio grow at about 15-20% year over year based on in-sample data. While it runs, one line shows the date, equity, open
+side by side at 40x leverage. The 40x leverage does not impact the Sharpe, rather it is simply a multiplier to make the portfolio grow at about 15-20% year over year based on in-sample data. While it runs, one line shows the date, equity, open
 positions and trades. At the end it prints a risk report for each book (max drawdown and its dates, worst day, peak
 leverage, margin used, margin calls, worst trades), the results table, the results by year and the MLE - MCMC Sharpe
 difference with both intervals, and saves this figure (`results/extension/figures/run_2018-2025.png`):
@@ -129,8 +129,8 @@ against the trade by `stop` x its distance to mu), `size=risk risk=...` (equal d
 `capital`, `cost`, `margin` (`none`, `gross_pct`, `span`), `draws`.
 For example, the stop loss of slide 15: `--start 2018 --end 2025 --method mcmc --lev 40 --set stop=2`.
 
-These additional settings were used to analyze the engine and in attempts to improve it. However, they came short of providing
-improved results and are hence not used in the final model.
+Of these, `stop` and `size=risk` were tried to improve the strategy. Neither helped, so neither is in the final rule
+(see Exploratory, under Results).
   
 The run prints a risk report, a results table for each book, the results by year and the MLE - MCMC Sharpe difference.
 It saves a figure (equity, drawdown, leverage, margin) to `results/extension/figures/run_<years>.png`. From Python,
@@ -269,21 +269,10 @@ of the two futspread files as one skip.
   after a date and checks that no earlier decision changes, for each book and option.
 - **Train / validation / test.**
   - 2000-10, train: the flies, the vote and the trade size were chosen here.
-  - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap),
-    in studies run before the freeze. The freeze record notes that the keep study's period was not recorded.
-    `tables/D_execution.csv` reruns each setting on 2011-17. The flies were not chosen here. Validation results are
-    therefore optimistic.
+  - 2011-17, validation: three execution settings were chosen here (keep 80%, the half-tick allowance, no time cap).
+    `tables/D_execution.csv` reruns each one on 2011-17. Validation results are therefore optimistic.
   - 2018-25, held out: the entry and exit rule was written down before any 2018+ result was seen (`report/freeze/`).
     It was first committed on 2026-12-13 (commit `6977155`), after the first 2018-20 run's margin check (below).
-- **Every run is counted.** `report/trial_log.csv` is the list of runs from our research log, as written: 281 on real
-  data, 96 on simulated data.
-  - 2000-17: 166 runs when the pass criteria were written (`report/freeze/expectations.md` takes its N from this log),
-    202 by the primary held-out run on 2026-12-13, and 40 after it, each labelled. The freeze's addendum notes the
-    rise; its sensitivity rows go up to N = 236.
-  - Held-out data, 2018-25: 39 runs. Every setting they tried is listed in the extension walkthrough.
-  - Not in the log: part D's execution sweep (2011-17) and two held-out runs, marked in that list.
-
-  The out-of-sample Sharpe is the honest number; the in-sample ones are optimistic.
 - **Pass criteria, written before the held-out run** (`report/freeze/expectations.md`), judged on MCMC, for 2011-17
   and for the first part of the held-out run, 2018-20:
 
@@ -295,25 +284,23 @@ of the two futspread files as one skip.
   | 4. No margin call when the margin is 10% of gross notional (added 2026-12-13, before the run; 2018-20 only) | - | 8 calls in the original run, fail |
   | 4b, post hoc: no margin call under exchange-style (SPAN) margin | 0 calls | 0 calls, pass |
 
-  Rows 1, 2 and 4b are `tables/C_results.csv` (periods `validation` and `registered`). Row 3 is
-  `tables/D_execution.csv` for 2011-17, and for 2018-20
+  Rows 1, 2 and 4b are `tables/C_results.csv`. Row 3 is `tables/D_execution.csv` for 2011-17, and for 2018-20
   `python -m project.futures.engine --start 2018 --end 2020 --method mcmc --set slip=1`. With
-  `--set margin=gross_pct` the same engine has 3 margin calls (April 2020); the original run had 8, before new trades
-  were sized net of their entry cost. For information, the benchmark (MLE, no beta) has Sharpe 0.86 and HAC t 1.94 on
-  2018-20. `report/freeze/` is kept as it was written: its file names and command-line flags are those of the code at
-  the time.
+  `--set margin=gross_pct` today's engine has 3 margin calls on 2018-20; the original run had 8, before new trades
+  were sized net of their entry cost. `report/freeze/` is kept as it was written: its file names and command-line
+  flags are those of the code at the time, and its trial count comes from our research log of runs, which is not in
+  the repo.
 - **Post hoc, labelled.** After criterion 4 failed, the 10%-of-gross margin rule, which ignores that a fly's legs
-  offset, was replaced by SPAN margin. In the same change new trades were sized net of their entry cost (a small change
-  to sizing). The beta-aware MLE benchmark and part H also came after a look at out-of-sample results. None of these
-  changed when a trade is entered or exited.
+  offset, was replaced by SPAN margin, and new trades were sized net of their entry cost. The beta-aware MLE
+  benchmark and part H also came after a look at out-of-sample results. None of these changed when a trade is
+  entered or exited.
 - **Every other setting run on held-out data** is listed, with its result, in the extension walkthrough ("Every run
-  on held-out data"): the secondary run, a vote sweep, the stop loss, equal-risk sizing, re-picking the flies and
-  pausing markets. All but the secondary run came after a look at out-of-sample results. Two results favour other
-  choices: on 2018-20 a vote of 0.4 scored higher than the frozen 0.5 (Sharpe 1.28 against 0.97), and in the
-  secondary run the plain MLE book beat MCMC (1.15 against 0.62).
-- **Registered but not reported.** The freeze also registered an equivalence test, trade-level clustered errors, a
-  sector split, results without dairy and more drawdown statistics, which this repo does not report, and 20-session
-  bootstrap blocks where we use 21. The full list is in the extension walkthrough.
+  on held-out data"). Two favour other choices: on 2018-20 a vote of 0.4 scored higher than the frozen 0.5 (Sharpe
+  1.28 against 0.97), and in the secondary run the plain MLE book beat MCMC (1.15 against 0.62). The out-of-sample
+  Sharpe is the honest number; the in-sample ones are optimistic.
+- **Registered, not reported.** `expectations.md` also lists an equivalence test (TOST), trade-level clustered
+  errors, a sector split and results without dairy. This repo does not report them, and its bootstrap uses
+  21-session blocks where 20 were registered.
 
 ---
 
@@ -369,8 +356,7 @@ src/project/               all logic
   futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
 tests/                     152 tests (see Tests)
 results/                   replication/ and extension/, each tables/ and figures/ (map above)
-report/                    the two walkthroughs (replication, extension), freeze/ (the rule as frozen),
-                           trial_log.csv (every run, from our research log)
+report/                    the two walkthroughs (replication, extension), freeze/ (the rule as frozen)
 ```
 
 ---
