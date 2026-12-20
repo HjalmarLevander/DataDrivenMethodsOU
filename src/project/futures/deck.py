@@ -61,14 +61,16 @@ def results():
 
 
 def differences():
-    """Each MLE book minus MCMC: Sharpe difference with its 90% interval, each book block-bootstrapped on its own, per
-    period (slide 13)."""
+    """Each MLE book minus MCMC: Sharpe difference with two 90% intervals, per period: lo, hi with each book
+    block-bootstrapped on its own (slide 13), paired_lo, paired_hi with the same blocks for both books."""
     out = []
     for period, years in PERIODS.items():
         r = {m: runs.returns(book(years, m)["daily"]) for m in BOOKS}
         for m in ("mle", "mle0"):
             d, lo, hi = E.sharpe_difference(r[m], r["mcmc"], **BOOT)
-            out.append({"period": period, "difference": f"{NAME[m]} - MCMC", "sharpe_diff": d, "lo": lo, "hi": hi})
+            _, plo, phi = E.paired_sharpe(r[m], r["mcmc"], **BOOT)
+            out.append({"period": period, "difference": f"{NAME[m]} - MCMC", "sharpe_diff": d, "lo": lo, "hi": hi,
+                        "paired_lo": plo, "paired_hi": phi})
     return pd.DataFrame(out)
 
 

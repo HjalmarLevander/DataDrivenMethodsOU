@@ -22,6 +22,12 @@ def test_sharpe_difference_of_a_book_with_itself_is_zero():
     assert d == 0.0 and lo < 0 < hi
 
 
+def test_paired_sharpe_of_a_book_with_itself_is_zero():
+    """Resampling the same blocks of both books, a book against itself differs by exactly 0 in every resample."""
+    r = pd.Series(np.random.default_rng(1).normal(0.001, 0.01, 1000))
+    assert E.paired_sharpe(r, r) == (0.0, 0.0, 0.0)
+
+
 def test_break_even_interpolates_and_extrapolates():
     assert E.break_even([0, 1, 2, 3], [1.5, 1.0, 0.5, -0.5]) == (2.5, False)
     t, extra = E.break_even([0, 1, 2, 3], [2.0, 1.6, 1.2, 0.8])

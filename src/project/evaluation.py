@@ -97,6 +97,17 @@ def sharpe_difference(x, y, block=21, n=2000, seed=0):
     return float(sharpe(x) - sharpe(y)), float(np.quantile(d, .05)), float(np.quantile(d, .95))
 
 
+def paired_sharpe(x, y, block=21, n=2000, seed=0):
+    """Sharpe(x) - Sharpe(y) on common days, with a 90% interval from resampling the same 21-day blocks of both books
+    (paired: it keeps the correlation between the two books)."""
+    i = x.index.intersection(y.index)
+    X = np.c_[x.reindex(i), y.reindex(i)]
+    st = np.random.default_rng(seed).integers(0, len(X) - block, (n, len(X) // block))
+    sr = lambda a: a.mean(0) / a.std(0) * np.sqrt(252)
+    bs = np.array([np.subtract(*sr(X[j])) for j in (st[:, :, None] + np.arange(block)).reshape(n, -1)])
+    return float(np.subtract(*sr(X))), float(np.quantile(bs, .05)), float(np.quantile(bs, .95))
+
+
 def book_summary(L, T, r, calls=()):
     """One row per book: trades, Sharpe, return per year, max drawdown, leverage, margin use, plain and HAC t."""
     eq = L.equity
