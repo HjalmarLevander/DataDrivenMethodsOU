@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "project"
 version = "0.1.0"
 description = "Bertram (2010) replication and an MCMC extension on futures butterflies"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 # pinned to the versions every reported result was produced with (Python 3.12.3)
 dependencies = ["numpy==2.5.4", "pandas==2.2.3", "scipy==1.18.1", "numba==0.68.1", "matplotlib==3.11.2",
                 "pyyaml==6.0.3", "pyarrow==26.0.0", "joblib==1.6.0", "wrds==3.5.0"]
