@@ -45,13 +45,33 @@ make all
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
 | 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~2 h the first time (estimate), ~1 min after |
-| | `make test` | 151 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
+| | `make test` | 152 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
 
 `make extend` runs 55 engine books once and saves each one in `results/extension/runs/`. A second run reads them
 back. `python scripts/04_extend.py C` reruns part C alone. After changing the engine, `make clean-runs` deletes the
 saved books. Every seed and parameter is in `configs/config.yaml`, so every run is deterministic. The first-run time
 is an estimate: 1.5 h was measured from a fresh clone before part D's 11 execution runs were added, and each of those
 takes about 14 minutes, 4 at a time.
+
+---
+
+## Performance dashboard
+
+```bash
+make sim START=2018 END=2025
+```
+
+This runs the engine from the data, not from saved books, on any years (here the held-out 2018-25), for MCMC and MLE
+side by side at 40x like the slides (`LEV=10` for the 10x book). While it runs, one line shows the date, equity, open
+positions and trades. At the end it prints a risk report for each book (max drawdown and its dates, worst day, peak
+leverage, margin used, margin calls, worst trades), the results table, the results by year and the MLE - MCMC Sharpe
+difference with both intervals, and saves this figure (`results/extension/figures/run_2018-2025.png`):
+
+![2018-25: equity, drawdown, leverage and margin, MCMC and MLE](results/extension/figures/run_2018-2025.png)
+
+It takes about 17 minutes and gives the published numbers: Sharpe 0.77 and 0.82, 391 and 508 trades, max drawdown
+20.2% and 15.2%, final equity $1,795,640 and $1,855,834 (`tables/C_results.csv`). Other periods and settings: see
+[Run a new simulation](#run-a-new-simulation).
 
 ---
 
@@ -67,7 +87,7 @@ All outputs are in `results/`. Every file can be deleted and regenerated (`make 
 | 8, 9, 11 | out of sample 2018-25: Sharpe with 90% interval, by year | C | `tables/C_results.csv`, `figures/C_by_year_oos.png`, `figures/C_by_year_oos_mcmc.png`, `figures/C_equity_oos.png` |
 | 10 | the two major drawdowns (lean hogs 2021, cocoa 2023-24), by market | F | `tables/F_drawdowns.csv`, `figures/F_drawdown_1.png`, `figures/F_drawdown_2.png` |
 | 12 | costs: +0 to +3 ticks of slippage | E | `tables/E_costs.csv`, `figures/E_costs.png` |
-| 13 | MLE minus MCMC, with its 90% interval | C | `tables/C_differences.csv` |
+| 13 | MLE minus MCMC, with its 90% intervals | C | `tables/C_differences.csv` |
 | 15 | exploratory: stop loss, equal-risk sizing | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
 | 17-20 | appendix: trades of 2001-17 (win rate, exits, years, markets) | G | `tables/G_*.csv`, `figures/G_*.png` |
 | - | the proposal's policies on simulated OU paths | A | `tables/A_simulated.csv`, `figures/A_simulated.png` |
@@ -132,47 +152,12 @@ r^beta form, is ours. This was **not part of the original proposal**. We kept it
 like an OU process: calm and volatile stretches no longer distort the band. Its benefit is mixed: the MLE book with
 beta against the one without has Sharpe 0.82 vs 0.61 out of sample, but 1.70 vs 1.85 in validation.
 
-**How the settings were chosen.** On 2000-10 only (training data), with `python scripts/04_extend.py D`
-(`tables/D_vote.csv`, `tables/D_size.csv`, 10x book):
-
-| Vote (share of draws beyond the band) | 0.3 | 0.4 | **0.5** | 0.6 | 0.7 | 0.8 | 0.9 |
-|---|---|---|---|---|---|---|---|
-| Sharpe | 1.99 | 2.17 | **2.24** | 2.22 | 2.10 | 1.73 | 1.56 |
-
-| Size per trade (share of the book) | 2.5% | 3.3% | **5%** | 7.5% | 10% | 20% |
-|---|---|---|---|---|---|---|
-| Sharpe | 2.34 | 2.37 | **2.24** | 2.00 | 1.91 | 1.78 |
-| Return / yr | 3.2% | 4.2% | **5.6%** | 7.0% | 7.5% | 9.2% |
-| Max drawdown | 1.4% | 1.6% | **2.2%** | 3.0% | 3.5% | 4.4% |
-
-- **The vote, 0.5,** is the top of a flat plateau (0.4-0.6).
-- **The size, 5%, is a trade-off, not an optimum.** There is no single best size: a larger size earns more and has a
-  lower Sharpe and a deeper drawdown. From 3.3% to 5% the Sharpe drops a little (2.37 to 2.24) and the return rises a
-  lot (4.2% to 5.6%); 7.5% would earn more again, but with a clearly larger drop in Sharpe and a deeper drawdown.
-
-**The three execution settings** (fill only if 80% of the edge is left, the half-tick allowance, no time cap) were set
-on 2011-17 (validation data) before the freeze. The same command reruns each one there, one setting changed at a time,
-and prints the value with the highest Sharpe (`tables/D_execution.csv`, MCMC, 10x book). This sweep was added after the
-held-out run (post hoc) and changes nothing: the rule keeps its frozen values.
-
-| Fill only if this share of the edge is left | 0.6 | 0.7 | **0.8** | 0.9 | 1.0 |
-|---|---|---|---|---|---|
-| Sharpe | 1.77 | 1.77 | **1.74** | 1.69 | 1.61 |
-
-| Slippage allowance in the band (ticks per contract per side) | 0 | **0.5** | 1 |
-|---|---|---|---|
-| Sharpe, no slippage | 1.84 | **1.74** | 1.56 |
-| Sharpe, 1 tick of slippage per contract per side | 1.01 | **1.10** | 1.08 |
-
-| Time cap (sessions in a trade) | 10 | 20 | 40 | **none** |
-|---|---|---|---|---|
-| Sharpe | 0.57 | 1.56 | 1.65 | **1.74** |
-
-- **No time cap** is clearly best: a cap closes trades before they revert.
-- **The fill rule, 80%,** sits on a flat stretch: 0.6 and 0.7 are 0.03 higher, 0.9 and 1.0 lower.
-- **The half-tick allowance is insurance against slippage.** With no slippage, no allowance is best (1.84 against
-  1.74); when fills are one tick worse, the half tick is best (1.10 against 1.01).
-- Any other value can be run, e.g. `python -m project.futures.engine --start 2011 --end 2017 --set keep=0.7`.
+**How the settings were chosen.** The vote (0.5) and the size per trade (5%) were chosen on 2000-10 only
+(`tables/D_vote.csv`, `tables/D_size.csv`): the vote is the top of a flat plateau (0.4-0.6), and the size is a
+trade-off between return and Sharpe, not an optimum. The three execution settings (fill only if 80% of the edge is
+left, the half-tick allowance, no time cap) were set on 2011-17 before the freeze; `tables/D_execution.csv` reruns
+each one there (post hoc), and none moves. Every table is in the extension walkthrough, under "How the settings were
+chosen".
 
 **Leverage is not part of the strategy.** The strategy is a low-return, low-volatility book: each trade earns a few
 basis points, so at 10x maximum leverage (about 5x used on average) it returns a few percent a year. Leverage only
@@ -203,9 +188,10 @@ every row.
 - **The strategy earns out of sample, about half its validation Sharpe.** Profit comes from the trades that revert;
   losses from the few that never do and are closed before expiry. Lean hogs carry much of the profit, and one cocoa
   episode (2023-24) is the deepest drawdown.
-- **MCMC vs MLE: no significant difference.** MLE - MCMC Sharpe out of sample: +0.05 [-0.79, +0.89]; for MLE no beta
-  it is -0.17 [-0.99, +0.63] (90% intervals, each book block-bootstrapped on its own, `tables/C_differences.csv`). The
-  posterior's value is abstention: it trades less and earns more per trade.
+- **MCMC vs MLE: no significant difference.** MLE - MCMC Sharpe out of sample: +0.05, 90% interval [-0.79, +0.89]
+  with each book bootstrapped on its own and [-0.50, +0.60] paired (the same blocks for both books). For MLE no beta
+  it is -0.17, [-0.99, +0.63] and [-0.52, +0.22] (`tables/C_differences.csv`). The posterior's value is
+  abstention: it trades less and earns more per trade.
 - **Costs.** Bertram's band already pays 2.5 bp per side. Extra slippage on top of that: out of sample, Sharpe stays
   positive up to 1.5 ticks per contract per side for MCMC (MLE 1.4, MLE no beta 1.2); in validation up to 2.6-2.8 ticks
   (`tables/E_costs.csv`).
@@ -226,15 +212,15 @@ The stop cuts the drawdown a little but gives up more return; equal-risk sizing 
 
 Two more changes were tried on 2018-25 and their code later removed, so they cannot be rerun from this repo:
 re-picking the flies every January, and pausing a market after losses. For the MCMC book neither beat the frozen rule
-(results under Data discipline).
+(results in the extension walkthrough).
 
 ---
 
 ## Tests
 
-`make test` runs 151 tests, each aimed at one claim in this README. 139 use simulated data only. The other 12 are
+`make test` runs 152 tests, each aimed at one claim in this README. 140 use simulated data only. The other 12 are
 skipped when their input is missing: 5 call futspread (`test_select.py`, `test_universe.py`) and 7 read the WRDS
-crack data from `make data` (`test_data.py`). With neither, pytest reports "139 passed, 9 skipped": it counts each
+crack data from `make data` (`test_data.py`). With neither, pytest reports "140 passed, 9 skipped": it counts each
 of the two futspread files as one skip.
 
 | What is tested | Tests | File |
@@ -247,7 +233,7 @@ of the two futspread files as one skip.
 | No look-ahead in the futures engine, for every book and option; stop loss; position log adds up | 8 | `test_engine_lookahead.py` |
 | Margin: no call on flat prices, a call and the cut after a shock | 6 | `test_margin.py` |
 | 40x scaling leaves Sharpe and the trades unchanged | 4 | `test_scale.py` |
-| Statistics behind the slides: Sharpe interval, Sharpe difference, break-even cost, drawdowns | 5 | `test_statistics.py` |
+| Statistics behind the slides: Sharpe interval, Sharpe difference (both intervals), break-even cost, drawdowns | 6 | `test_statistics.py` |
 | Parts A-B: no look-ahead, next-session fills, costs, the proposal's gate, the crack-spread data | 12 | `test_no_lookahead.py`, `test_backtest.py`, `test_data.py` |
 | Every market has a tick size | 1 | `test_universe.py` |
 
@@ -270,8 +256,8 @@ of the two futspread files as one skip.
   - 2000-17: 166 runs when the pass criteria were written (`report/freeze/expectations.md` takes its N from this log),
     202 by the primary held-out run on 2026-12-13, and 40 after it, each labelled. The freeze's addendum notes the
     rise; its sensitivity rows go up to N = 236.
-  - Held-out data, 2018-25: 39 runs. Every setting they tried is listed below.
-  - Not in the log: part D's execution sweep (2011-17) and two held-out runs, marked below.
+  - Held-out data, 2018-25: 39 runs. Every setting they tried is listed in the extension walkthrough.
+  - Not in the log: part D's execution sweep (2011-17) and two held-out runs, marked in that list.
 
   The out-of-sample Sharpe is the honest number; the in-sample ones are optimistic.
 - **Pass criteria, written before the held-out run** (`report/freeze/expectations.md`), judged on MCMC, for 2011-17
@@ -296,28 +282,14 @@ of the two futspread files as one skip.
   offset, was replaced by SPAN margin. In the same change new trades were sized net of their entry cost (a small change
   to sizing). The beta-aware MLE benchmark and part H also came after a look at out-of-sample results. None of these
   changed when a trade is entered or exited.
-- **Every other setting run on held-out data**, besides the frozen rule, its two benchmarks, the criteria above and the
-  slippage costs. All but the secondary run came after a look at out-of-sample results. Sharpe of the MCMC book unless
-  noted:
-
-  | Setting | Period | Sharpe | Rerun |
-  |---|---|---|---|
-  | Secondary run, named in the addendum: the 2000-10 fly list, fractional lots, run on 2026-12-12 | 2018-20 | 0.62; MLE, no beta 1.15 | trial log only |
-  | Vote 0.3, 0.4, **0.5**, 0.6, 0.7, 0.8, 0.9, for information (0.5 was fixed on 2000-10) | 2018-20 | 0.87, 1.28, **0.97**, 0.68, 0.92, 0.75, 0.25 | `--set vote=0.4` |
-  | MLE with beta, the fairness check | 2018-25 | MLE 0.82 | `make extend` |
-  | Stop loss at 2x the distance to mu (part H) | 2018-25 | 0.64 (frozen rule 0.77); MLE, no beta 0.14 (0.61) | `--set stop=2` |
-  | Equal-risk sizing (part H; not in the log) | 2023-24 | -0.51 (frozen rule 0.05) | `--set size=risk risk=0.0013` |
-  | Re-picking the flies every January | 2018-25 | 0.65 (frozen rule 0.77); MLE, no beta 0.71 (0.61). With the stop loss: 0.47 (stop loss alone 0.64); MLE, no beta -0.04 (0.14) | code removed |
-  | Pausing a market, at 40x with the stop loss: for a year once it loses 2.5% of the book (not in the log), for a year after 7.5%, for 21 sessions after 7.5% | 2018-25 | 0.28, 0.57, 0.66 (stop loss alone 0.64) | code removed |
-
-- **Registered but not reported.** The freeze also registered analyses that this repo does not report:
-  - MCMC against MLE: an equivalence test (TOST at ±3 bp per trade, two-way clustered errors) and a timing check on
-    matched pairs of trades. We report the Sharpe difference with its 90% interval instead.
-  - Trade-level errors clustered two ways, with an effective N for each group of trades.
-  - A split by sector; every headline number without dairy; the fly table's rank correlation with 2000-10.
-  - The five deepest drawdowns, the longest time under water and the worst month (we report the two on slide 10; the
-    engine's risk report prints the worst day and the worst trades); costs at +0.5 tick (we report 0 to 3).
-  - The block bootstrap uses 21-session blocks, not the 20 registered.
+- **Every other setting run on held-out data** is listed, with its result, in the extension walkthrough ("Every run
+  on held-out data"): the secondary run, a vote sweep, the stop loss, equal-risk sizing, re-picking the flies and
+  pausing markets. All but the secondary run came after a look at out-of-sample results. Two results favour other
+  choices: on 2018-20 a vote of 0.4 scored higher than the frozen 0.5 (Sharpe 1.28 against 0.97), and in the
+  secondary run the plain MLE book beat MCMC (1.15 against 0.62).
+- **Registered but not reported.** The freeze also registered an equivalence test, trade-level clustered errors, a
+  sector split, results without dairy and more drawdown statistics, which this repo does not report, and 20-session
+  bootstrap blocks where we use 21. The full list is in the extension walkthrough.
 
 ---
 
@@ -327,15 +299,13 @@ of the two futspread files as one skip.
 |---|---|---|
 | T3 variance gap at wide bands (207.1 vs 196.9) not discussed | Bootstrap standard errors for every T3 cell (the trade length is heavy-tailed, so the Gaussian error bar is too small), and the cell rerun with 25x the trades: 196.3 ± 0.7 against the formula's 196.9. The original 207.1 was one unlucky seed. | `report/replication_walkthrough.md` (Trade length), `results/replication/tables/T3*.csv` |
 | Dependencies unpinned | Every dependency pinned; Python 3.12.3 | `pyproject.toml` |
-| (praised) 114 tests | 105 of them tested `src/ouspread/`, which was removed with it; the 9 replication tests are unchanged, and tests of code we still use were kept or rewritten. Now 151 targeted tests, above | `tests/` |
+| (praised) 114 tests | 105 of them tested `src/ouspread/`, which was removed with it; the 9 replication tests are unchanged, and tests of code we still use were kept or rewritten. Now 152 targeted tests, above | `tests/` |
 | Second package `src/ouspread/`; 55 exploratory scripts in `notebooks/` | One package, `src/project/`. The exploratory scripts are removed | `src/project/` |
 | Bertram formulas implemented twice, no agreement test | One implementation (`models.py`), which the futures engine calls. A test checks that two independent routes to the return agree | `tests/test_bertram.py::test_return_mean_is_the_rate_for_symmetric_bands` |
 
 ---
 
 ## Proposal vs what we delivered
-
-The original proposal is `report/proposal.pdf`.
 
 - **Market.** The proposal traded gasoline and distillate crack spreads. Those are part B (2010-17). There were too few
   trades to tell the methods apart, so the main test moved to futures butterflies, which give hundreds of trades.
@@ -373,9 +343,9 @@ src/project/               all logic
   evaluation.py              backtest of A and B; Sharpe, HAC t, bootstrap intervals, break-even, drawdowns
   plotting.py                every figure
   futures/                   parts C-H: universe, select, mcmc, engine, runs, deck (see its __init__.py)
-tests/                     151 tests (see Tests)
+tests/                     152 tests (see Tests)
 results/                   replication/ and extension/, each tables/ and figures/ (map above)
-report/                    the proposal, the two walkthroughs (replication, extension), freeze/ (the rule as frozen),
+report/                    the two walkthroughs (replication, extension), freeze/ (the rule as frozen),
                            trial_log.csv (every run, from our research log)
 ```
 

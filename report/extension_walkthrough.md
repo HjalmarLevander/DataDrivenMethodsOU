@@ -11,7 +11,8 @@ known. In practice they must be estimated, and the estimates are uncertain. Our 
 - **Test:** futures butterflies, traded 2018-25 (held out), with costs and margin.
 - **Measure:** the Sharpe ratio of the daily returns, and the difference MLE - MCMC with a 90% interval.
 - **Answer:** no significant difference. Out of sample MCMC has Sharpe 0.77 on 391 trades and MLE 0.82 on 508 trades;
-  the difference is +0.05 [-0.79, +0.89] (`results/extension/tables/C_results.csv`, `C_differences.csv`). Both
+  the difference is +0.05, with a 90% interval of [-0.79, +0.89] resampling each book on its own and [-0.50, +0.60]
+  paired (`results/extension/tables/C_results.csv`, `C_differences.csv`). Both
   books earn money out of sample. The posterior trades less and earns more per trade (6.9 against 5.8 bp).
 
 ## How it works
@@ -141,3 +142,74 @@ a moving-centre model, the Schwartz model, a scenario simulator and a first back
 tests at the first checkpoint). None of it is used by the final results, so we removed the code and its tests; every
 test of code we still use was kept or rewritten. The old code is in the git history, commit `6977155`.
 
+## How the settings were chosen
+
+The vote and the size per trade were chosen on 2000-10 only (training data), with `python scripts/04_extend.py D`
+(`results/extension/tables/D_vote.csv`, `results/extension/tables/D_size.csv`, 10x book):
+
+| Vote (share of draws beyond the band) | 0.3 | 0.4 | **0.5** | 0.6 | 0.7 | 0.8 | 0.9 |
+|---|---|---|---|---|---|---|---|
+| Sharpe | 1.99 | 2.17 | **2.24** | 2.22 | 2.10 | 1.73 | 1.56 |
+
+| Size per trade (share of the book) | 2.5% | 3.3% | **5%** | 7.5% | 10% | 20% |
+|---|---|---|---|---|---|---|
+| Sharpe | 2.34 | 2.37 | **2.24** | 2.00 | 1.91 | 1.78 |
+| Return / yr | 3.2% | 4.2% | **5.6%** | 7.0% | 7.5% | 9.2% |
+| Max drawdown | 1.4% | 1.6% | **2.2%** | 3.0% | 3.5% | 4.4% |
+
+- **The vote, 0.5,** is the top of a flat plateau (0.4-0.6).
+- **The size, 5%, is a trade-off, not an optimum.** There is no single best size: a larger size earns more and has a
+  lower Sharpe and a deeper drawdown. From 3.3% to 5% the Sharpe drops a little (2.37 to 2.24) and the return rises a
+  lot (4.2% to 5.6%); 7.5% would earn more again, but with a clearly larger drop in Sharpe and a deeper drawdown.
+
+The three execution settings (fill only if 80% of the edge is left, the half-tick allowance, no time cap) were set
+on 2011-17 (validation data) before the freeze. The same command reruns each one there, one setting changed at a time,
+and prints the value with the highest Sharpe (`results/extension/tables/D_execution.csv`, MCMC, 10x book). This sweep
+was added after the held-out run (post hoc) and changes nothing: the rule keeps its frozen values.
+
+| Fill only if this share of the edge is left | 0.6 | 0.7 | **0.8** | 0.9 | 1.0 |
+|---|---|---|---|---|---|
+| Sharpe | 1.77 | 1.77 | **1.74** | 1.69 | 1.61 |
+
+| Slippage allowance in the band (ticks per contract per side) | 0 | **0.5** | 1 |
+|---|---|---|---|
+| Sharpe, no slippage | 1.84 | **1.74** | 1.56 |
+| Sharpe, 1 tick of slippage per contract per side | 1.01 | **1.10** | 1.08 |
+
+| Time cap (sessions in a trade) | 10 | 20 | 40 | **none** |
+|---|---|---|---|---|
+| Sharpe | 0.57 | 1.56 | 1.65 | **1.74** |
+
+- **No time cap** is clearly best: a cap closes trades before they revert.
+- **The fill rule, 80%,** sits on a flat stretch: 0.6 and 0.7 are 0.03 higher, 0.9 and 1.0 lower.
+- **The half-tick allowance is insurance against slippage.** With no slippage, no allowance is best (1.84 against
+  1.74); when fills are one tick worse, the half tick is best (1.10 against 1.01).
+- Any other value can be run, e.g. `python -m project.futures.engine --start 2011 --end 2017 --set keep=0.7`.
+
+## Every run on held-out data
+
+Every setting run on held-out data besides the frozen rule, its two benchmarks, the pass criteria (README, Data
+discipline) and the slippage costs. All but the secondary run came after a look at out-of-sample results. Sharpe of the MCMC book unless
+noted:
+
+| Setting | Period | Sharpe | Rerun |
+|---|---|---|---|
+| Secondary run, named in the addendum: the 2000-10 fly list, fractional lots, run on 2026-12-12 | 2018-20 | 0.62; MLE, no beta 1.15 | trial log only |
+| Vote 0.3, 0.4, **0.5**, 0.6, 0.7, 0.8, 0.9, for information (0.5 was fixed on 2000-10) | 2018-20 | 0.87, 1.28, **0.97**, 0.68, 0.92, 0.75, 0.25 | `--set vote=0.4` |
+| MLE with beta, the fairness check | 2018-25 | MLE 0.82 | `make extend` |
+| Stop loss at 2x the distance to mu (part H) | 2018-25 | 0.64 (frozen rule 0.77); MLE, no beta 0.14 (0.61) | `--set stop=2` |
+| Equal-risk sizing (part H; not in the log) | 2023-24 | -0.51 (frozen rule 0.05) | `--set size=risk risk=0.0013` |
+| Re-picking the flies every January | 2018-25 | 0.65 (frozen rule 0.77); MLE, no beta 0.71 (0.61). With the stop loss: 0.47 (stop loss alone 0.64); MLE, no beta -0.04 (0.14) | code removed |
+| Pausing a market, at 40x with the stop loss: for a year once it loses 2.5% of the book (not in the log), for a year after 7.5%, for 21 sessions after 7.5% | 2018-25 | 0.28, 0.57, 0.66 (stop loss alone 0.64) | code removed |
+
+## Registered but not reported
+
+The freeze (`report/freeze/expectations.md`) also registered analyses that this repo does not report:
+
+- MCMC against MLE: an equivalence test (TOST at ±3 bp per trade, two-way clustered errors) and a timing check on
+  matched pairs of trades. We report the Sharpe difference with two 90% intervals instead.
+- Trade-level errors clustered two ways, with an effective N for each group of trades.
+- A split by sector; every headline number without dairy; the fly table's rank correlation with 2000-10.
+- The five deepest drawdowns, the longest time under water and the worst month (we report the two on slide 10; the
+  engine's risk report prints the worst day and the worst trades); costs at +0.5 tick (we report 0 to 3).
+- The block bootstrap uses 21-session blocks, not the 20 registered.
