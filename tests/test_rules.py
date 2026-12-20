@@ -129,3 +129,14 @@ def test_the_volume_cap_limits_a_trade_to_10_percent_of_the_thinnest_leg():
     """Volume 100 contracts on every leg; the middle leg is traded twice, so it allows 50 flies; 10% of that is 5."""
     e, *_ = trade(np.zeros(30), vol=100.0)
     assert e.trades[0]["lots"] == 5
+
+
+@pytest.mark.parametrize("level,why", [(-0.99, "expiry"), (-1.0, "target"), (-1.01, "target")])
+def test_exit_needs_x_to_reach_the_centre(level, why):
+    """Short with centre mu = -1: X held just short of mu never exits at the target; at mu or just past it, it does."""
+    x = np.zeros(30)
+    x[10:] = level
+    e, g, _ = trade(x)
+    t = e.trades[0]
+    assert t["why"] == why
+    assert t["exit"] == (g["date"][11] if why == "target" else g["date"][-1])
