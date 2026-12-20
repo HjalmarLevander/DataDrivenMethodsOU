@@ -42,16 +42,34 @@ make all
 |---|---|---|---|
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
-| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure in the presentation | ~2 h the first time (estimate), ~1 min after |
+| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure used | ~2 h the first time (estimate), ~1 min after |
 | | `make test` | 152 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
 
-`make extend` runs 55 engine books once and saves each one in `results/extension/runs/`. A second run reads them
-back. `python scripts/04_extend.py C` reruns part C alone. After changing the engine, `make clean-runs` deletes the
-saved books. Every seed and parameter is in `configs/config.yaml`, so every run is deterministic. The first-run time
-is an estimate: 1.5 h was measured from a fresh clone before part D's 11 execution runs were added, and each of those
-takes about 14 minutes, 4 at a time.
+### Settings
 
----
+All main settings are in `configs/config.yaml`, already set to the values behind our results. To pull the crack-spread
+data, set `data.wrds_user` to your WRDS login.
+
+| Section | What it controls |
+|---|---|
+| `replication` | Bertram checks: half-lives, bands, costs, simulation size |
+| `extension` | Simulated-path and crack-spread tests |
+| `data` | WRDS login and crack-spread data |
+| `flies` | Trading strategy: fly selection, MCMC, entry and exit, position size, costs, margin |
+| `report` | What the results cover: periods, sensitivity ranges, leverage shown |
+
+The main strategy settings:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `rule.vote` | 0.5 | Enter if at least 50% of MCMC draws agree |
+| `rule.keep` | 0.8 | Fill only if 80% of the edge is left |
+| `book.W` | 0.05 | Each trade is 5% of the book |
+| `book.lev` | 10 | Maximum leverage (results are shown scaled to 40x) |
+| `cost.per_side` | 0.00025 | 2.5 bp per side |
+
+To try a different value without editing the file:
+`python -m project.futures.engine --start 2011 --end 2017 --set vote=0.6`
 
 ## Performance dashboard
 
@@ -60,7 +78,7 @@ make sim START=2018 END=2025
 ```
 
 This runs the engine from the data, not from saved books, on any years (here the held-out 2018-25), for MCMC and MLE
-side by side at 40x like the slides (`LEV=10` for the 10x book). While it runs, one line shows the date, equity, open
+side by side at 40x leverage. The 40x leverage does not impact the sharpe, rather it is simply a multiplier to make the portfolio grow at about 15-20% year over year based on in-sample data. While it runs, one line shows the date, equity, open
 positions and trades. At the end it prints a risk report for each book (max drawdown and its dates, worst day, peak
 leverage, margin used, margin calls, worst trades), the results table, the results by year and the MLE - MCMC Sharpe
 difference with both intervals, and saves this figure (`results/extension/figures/run_2018-2025.png`):
@@ -73,29 +91,28 @@ It takes about 17 minutes and gives the published numbers: Sharpe 0.77 and 0.82,
 
 ---
 
-## Where each slide comes from
+## Where to find each result
 
-All outputs are in `results/`. Every file can be deleted and regenerated (`make clean`, then `make all`).
+Files are in `results/extension/` unless noted. Rerun a part with `python scripts/04_extend.py <part>`.
 
-| Slide | Content | Part | Files (`results/extension/`) |
-|---|---|---|---|
-| 2-4 | Bertram's model, the replication | `make replicate` | `results/replication/` (T1-T6, F0-F9, B1-B5) |
-| 6, 16 | validation 2011-17: MCMC vs MLE | C | `tables/C_results.csv`, `figures/C_by_year_validation.png`, `figures/C_equity_validation.png` |
-| 7 | vote and trade size, 2000-10 only | D | `tables/D_vote.csv`, `tables/D_size.csv`, `figures/D_sensitivity.png` |
-| 8, 9, 11 | out of sample 2018-25: Sharpe with 90% interval, by year | C | `tables/C_results.csv`, `figures/C_by_year_oos.png`, `figures/C_by_year_oos_mcmc.png`, `figures/C_equity_oos.png` |
-| 10 | the two major drawdowns (lean hogs 2021, cocoa 2023-24), by market | F | `tables/F_drawdowns.csv`, `figures/F_drawdown_1.png`, `figures/F_drawdown_2.png` |
-| 12 | costs: +0 to +3 ticks of slippage | E | `tables/E_costs.csv`, `figures/E_costs.png` |
-| 13 | MLE minus MCMC, with its 90% intervals | C | `tables/C_differences.csv` |
-| 15 | exploratory: stop loss, equal-risk sizing | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
-| 17-20 | appendix: trades of 2001-17 (win rate, exits, years, markets) | G | `tables/G_*.csv`, `figures/G_*.png` |
-| - | the proposal's policies on simulated OU paths | A | `tables/A_simulated.csv`, `figures/A_simulated.png` |
-| - | gasoline and distillate crack spreads, 2010-17 (needs `make data`) | B | `tables/B_crack_dev.csv`, `figures/B_crack_equity.png` |
-| - | the execution settings (fill rule, slippage allowance, time cap), 2011-17 only | D | `tables/D_execution.csv` |
+| Result | Part | Files |
+|---|---|---|
+| **Replication of Bertram (2010)** | `make replicate` | `results/replication/` |
+| **Main result:** MCMC vs MLE, all periods | C | `tables/C_results.csv`, `figures/C_equity_oos.png` |
+| Out-of-sample results by year | C | `tables/C_by_year_oos.csv`, `figures/C_by_year_oos.png` |
+| Is the difference significant? | C | `tables/C_differences.csv` |
+| Effect of higher trading costs | E | `tables/E_costs.csv`, `figures/E_costs.png` |
+| What caused the two major drawdowns | F | `tables/F_drawdowns.csv`, `figures/F_drawdown_*.png` |
+| How the settings were chosen | D | `tables/D_*.csv`, `figures/D_sensitivity.png` |
+| Trade details, 2001-17 | G | `tables/G_*.csv`, `figures/G_*.png` |
+| Stop loss and equal-risk sizing (not used) | H | `tables/H_exploratory.csv`, `figures/H_sizing_by_year.png` |
+| Simulated OU paths | A | `tables/A_simulated.csv`, `figures/A_simulated.png` |
+| Crack spreads, 2010-17 | B | `tables/B_crack_dev.csv`, `figures/B_crack_equity.png` |
 
----
 
 ## Run a new simulation
 
+Example of commands to run new simulations are
 ```bash
 python -m project.futures.engine --start 2014 --end 2016
 python -m project.futures.engine --start 2018 --end 2020 --method mcmc,mle0 --lev 40
@@ -107,6 +124,14 @@ python -m project.futures.engine --start 2011 --end 2017 --set vote=0.6 slip=1
 - `--lev`: show the book at this leverage (below).
 - `--set KEY=VALUE`: change any setting of `configs/config.yaml`, section `flies:`, e.g. `vote`, `W`, `keep`, `slip`.
 
+The rest: `k` (MLE band multiple), `delta`, `cap` (max sessions in a trade), `stop` (stop loss: exit once X moves
+against the trade by `stop` x its distance to mu), `size=risk risk=...` (equal daily risk per trade), `part`, `lots`,
+`capital`, `cost`, `margin` (`none`, `gross_pct`, `span`), `draws`.
+For example, the stop loss of slide 15: `--start 2018 --end 2025 --method mcmc --lev 40 --set stop=2`.
+
+These additional settings were used to analyze the engine and in attempts to improve it. However, they came short of providing
+improved results and are hence not used in the final model.
+  
 The run prints a risk report, a results table for each book, the results by year and the MLE - MCMC Sharpe difference.
 It saves a figure (equity, drawdown, leverage, margin) to `results/extension/figures/run_<years>.png`. From Python,
 `from project.futures.engine import run; r = run(2014, 2016)` gives each book's summary, daily P&L, trades and
@@ -198,6 +223,7 @@ every row.
 
 ### Exploratory (not in the frozen rule): no benefit
 
+As mentioned, multiple different strategies and methods were used to try and improve the engine.
 Part H tries two changes after seeing the out-of-sample drawdowns. Neither helped, so neither is in the rule.
 
 | Change | Period | Sharpe, frozen -> changed | Return / yr | Max DD |
@@ -291,7 +317,7 @@ of the two futspread files as one skip.
 
 ---
 
-## Checkpoint 1 feedback, answered
+## Replication feedback, answered
 
 | Comment | What we did | Where |
 |---|---|---|
@@ -351,11 +377,11 @@ report/                    the two walkthroughs (replication, extension), freeze
 
 ## Known limitations
 
-- **Fills.** Settlement prices stand in for fills shortly before the close.
 - **Universe.** Liquid delivery months and the market list are fixed on data up to 2017.
 - **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
 - **Band and exit.** Bertram's band is optimal for a trade from -m to +m. We exit at the centre mu, so our band is
-  not exactly optimal for our exit.
+  not exactly optimal for our exit. Reason for this is that Bertram does not assume an expiration time. Early testing
+  reveals that there is not enough time to move a distance of 2m in most of the trades.
 - **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
   zero out of sample, MCMC from MLE is not.
 
