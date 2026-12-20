@@ -17,8 +17,9 @@ test:
 
 START ?= 2018
 END ?= 2025
+LEV ?= 40
 sim:
-	$(PY) -m project.futures.engine --start $(START) --end $(END)
+	$(PY) -m project.futures.engine --start $(START) --end $(END) --lev $(LEV)
 
 clean:
 	rm -rf results/replication/tables/* results/replication/figures/* results/extension/tables/* results/extension/figures/*

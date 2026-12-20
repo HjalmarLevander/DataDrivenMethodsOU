@@ -38,3 +38,4 @@ scripts/*
 !scripts/03_replicate.py
 !scripts/04_extend.py
 results/extension/figures/run_*.png
+!results/extension/figures/run_2018-2025.png
