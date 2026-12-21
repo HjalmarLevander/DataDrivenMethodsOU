@@ -81,10 +81,11 @@ make sim START=2018 END=2025
 ```
 
 This runs the engine from the data, not from saved books, on any years (here the held-out 2018-25), for MCMC and MLE
-side by side at 40x leverage. The 40x leverage does not impact the Sharpe, rather it is simply a multiplier to make the portfolio grow at about 15-20% year over year based on in-sample data. While it runs, one line shows the date, equity, open
-positions and trades. At the end it prints a risk report for each book (max drawdown and its dates, worst day, peak
-leverage, margin used, margin calls, worst trades), the results table, the results by year and the MLE - MCMC Sharpe
-difference with both intervals, and saves this figure (`results/extension/figures/run_2018-2025.png`):
+side by side at 40x leverage. Leverage doesn't change the Sharpe ratio. It only scales returns and drawdowns, to about
+10% volatility a year. While it runs, one line shows the date, equity, open positions and trades. At the end it prints
+a risk report for each book (max drawdown and its dates, worst day, peak leverage, margin used, margin calls, worst
+trades), the results table, the results by year and the MLE - MCMC Sharpe difference with both intervals, and saves
+this figure (`results/extension/figures/run_2018-2025.png`):
 
 ![2018-25: equity, drawdown, leverage and margin, MCMC and MLE](results/extension/figures/run_2018-2025.png)
 
@@ -115,7 +116,7 @@ Files are in `results/extension/` unless noted. Rerun a part with `python script
 
 ## Run a new simulation
 
-Example of commands to run new simulations are
+Examples:
 ```bash
 python -m project.futures.engine --start 2014 --end 2016
 python -m project.futures.engine --start 2018 --end 2020 --method mcmc,mle0 --lev 40
@@ -130,7 +131,7 @@ python -m project.futures.engine --start 2011 --end 2017 --set vote=0.6 slip=1
 The rest: `k` (MLE band multiple), `delta`, `cap` (max sessions in a trade), `stop` (stop loss: exit once X moves
 against the trade by `stop` x its distance to mu), `size=risk risk=...` (equal daily risk per trade), `part`, `lots`,
 `capital`, `cost`, `margin` (`none`, `gross_pct`, `span`), `draws`.
-For example, the stop loss of slide 15: `--start 2018 --end 2025 --method mcmc --lev 40 --set stop=2`.
+For example, the stop loss: `--start 2018 --end 2025 --method mcmc --lev 40 --set stop=2`.
 
 Of these, `stop` and `size=risk` were tried to improve the strategy. Neither helped, so neither is in the final rule
 (see Exploratory, under Results).
@@ -165,7 +166,7 @@ first-passage times. Write-up: `report/replication_walkthrough.md`.
 - **Book.** $1M. Each trade is 5% of the full book; gross leverage at most 10x; fills at most 10% of the thinnest
   leg's volume; whole contracts; exchange-style (SPAN) margin, checked at every close.
 - **Benchmarks.** The same rule driven by a single maximum-likelihood estimate:
-  - **MLE** (the presentation's benchmark): the same model as MCMC, time-varying volatility included, fitted by
+  - **MLE** (the main benchmark): the same model as MCMC, time-varying volatility included, fitted by
     maximum likelihood.
   - **MLE, no beta** (`mle0`): a plain AR(1) fit, the original benchmark. The beta-aware MLE was added later
     as a fairness check: it gives the benchmark the same model, so the comparison isolates posterior against point
@@ -187,7 +188,7 @@ chosen".
 
 **Leverage is not part of the strategy.** The strategy is a low-return, low-volatility book: each trade earns a few
 basis points, so at 10x maximum leverage (about 5x used on average) it returns a few percent a year. Leverage only
-scales how much is traded. The presentation shows every book at 40x (every position x 4) so that returns look like a
+scales how much is traded. We report every book at 40x (every position x 4) so that returns look like a
 fund's (about 10% volatility a year). Sharpe ratios, t-statistics, win rates and the trades themselves are identical at
 any leverage. **Read the Sharpe ratios; the leverage can be ignored.** `report.lev` in the config sets it.
 
@@ -226,7 +227,6 @@ every row.
 
 ### Exploratory (not in the frozen rule): no benefit
 
-As mentioned, multiple different strategies and methods were used to try and improve the engine.
 Part H tries two changes after seeing the out-of-sample drawdowns. Neither helped, so neither is in the rule.
 
 | Change | Period | Sharpe, frozen -> changed | Return / yr | Max DD |
@@ -260,7 +260,7 @@ of the two futspread files as one skip.
 | No look-ahead in the futures engine, for every book and option; stop loss; position log adds up | 8 | `test_engine_lookahead.py` |
 | Margin: no call on flat prices, a call and the cut after a shock | 6 | `test_margin.py` |
 | 40x scaling leaves Sharpe and the trades unchanged | 4 | `test_scale.py` |
-| Statistics behind the slides: Sharpe interval, Sharpe difference (both intervals), break-even cost, drawdowns | 6 | `test_statistics.py` |
+| Statistics behind the results: Sharpe interval, Sharpe difference (both intervals), break-even cost, drawdowns | 6 | `test_statistics.py` |
 | Parts A-B: no look-ahead, next-session fills, costs, the proposal's gate, the crack-spread data | 12 | `test_no_lookahead.py`, `test_backtest.py`, `test_data.py` |
 | Every market has a tick size | 1 | `test_universe.py` |
 
@@ -342,7 +342,7 @@ of the two futspread files as one skip.
 ## Layout
 
 ```
-configs/config.yaml        every parameter and seed; flies: is the futures book, report: what the slides show
+configs/config.yaml        every parameter and seed; flies: is the futures book, report: settings for the reported results
 scripts/                   thin entry points, run in order
   01_get_data.py             WRDS crack contracts -> data/raw/
   02_build_dataset.py        crack-spread panels -> data/processed/
@@ -366,11 +366,11 @@ report/                    the two walkthroughs (replication, extension), freeze
 
 ## Known limitations
 
+- **Fills.** Settlement prices stand in for fills shortly before the close.
 - **Universe.** Liquid delivery months and the market list are fixed on data up to 2017.
 - **Concentration.** A few markets (lean hogs, cocoa) drive much of the P&L and the drawdowns.
-- **Band and exit.** Bertram's band is optimal for a trade from -m to +m. We exit at the centre mu, so our band is
-  not exactly optimal for our exit. Reason for this is that Bertram does not assume an expiration time. Early testing
-  reveals that there is not enough time to move a distance of 2m in most of the trades.
+- **Band and exit.** Bertram's band is optimal for a trade from -m to +m. We exit at the centre mu, because a fly-year
+  often expires before the spread can travel all the way to +m, so our band is not exactly optimal for our exit.
 - **Sample.** Eight out-of-sample years give a Sharpe interval of about ±0.6: the strategy is distinguishable from
   zero out of sample, MCMC from MLE is not.
 
