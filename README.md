@@ -13,13 +13,16 @@ figure numbers follow the 2009 version of the paper (SSRN 1505073).
 
 ## Setup
 
-Use Python 3.12. pip install gets every package at the version we used. The futures part also needs the course's public futspread package (we used commit 80d9ead) and a WRDS login to download its data. However, any commit should work. 
+Use Python 3.12. pip install gets every package at the version we used. The futures part also needs the course's
+public futspread package at commit 80d9ead (earlier commits lack the point values this code imports) and a WRDS login
+to download its data.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 mkdir -p ~/course && git clone https://github.com/DataDrivenMethods/futspread ~/course/futspread
+git -C ~/course/futspread checkout 80d9ead
 export PYTHONPATH=~/course
 ```
 
@@ -42,7 +45,7 @@ make all
 |---|---|---|---|
 | 1 | `make data` | `01_get_data.py`, `02_build_dataset.py`: WRDS crack contracts into `data/raw/`, the spread panels into `data/processed/` (part B only) | ~5 min |
 | 2 | `make replicate` | `03_replicate.py`: Bertram's tables and figures, each checked against simulation | ~25 min |
-| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure used | ~2 h the first time (estimate), ~1 min after |
+| 3 | `make extend` | `04_extend.py`: parts A-H of the extension, every table and figure used | ~2 h 10 min the first time, ~1 min after |
 | | `make test` | 152 tests: Bertram's tables value by value, the OU check, MCMC, every trading rule, no look-ahead (below) | ~1 min |
 
 ### Settings

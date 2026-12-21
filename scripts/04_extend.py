@@ -9,7 +9,7 @@ F  the two deepest out-of-sample drawdowns, by market                           
 G  the trades of 2001-17: win rate, exits, years, markets                                    slides 17-20
 H  exploratory: a stop loss and equal-risk sizing (neither is in the frozen rule)            slide 15
 Parts C-H need the course's futspread package (README, Setup).  The engine runs behind them are made once and saved in
-results/extension/runs/ (about 2 hours the first time, an estimate; seconds after); settings: configs/config.yaml.
+results/extension/runs/ (about 2 h 10 min the first time; seconds after); settings: configs/config.yaml.
 Usage: python scripts/04_extend.py [A] [B] [C] [D] [E] [F] [G] [H]   (default: all)
 Output: results/extension/tables/ and figures/, named by part.
 """

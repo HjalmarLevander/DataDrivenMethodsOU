@@ -38,15 +38,17 @@ def backtest(x, fits, c, hold=20, stop=4.0, start=0):
 
 
 def stats(pnl, trades):
-    """Annualised Sharpe and Sortino of daily P&L (flat days included), max drawdown, trade stats."""
+    """Annualised Sharpe and Sortino of daily P&L (flat days included), max drawdown, trade stats.  A policy that
+    never trades has flat P&L: its Sharpe and Sortino are NaN."""
     equity = np.cumsum(pnl)
     downside = np.sqrt(np.mean(np.minimum(pnl, 0) ** 2))
-    return {"total": pnl.sum(),
-                "sharpe": np.sqrt(252) * pnl.mean() / pnl.std(ddof=1),
-                "sortino": np.sqrt(252) * pnl.mean() / downside,
-                "max_dd": np.max(np.maximum.accumulate(equity) - equity),
-                "trades": len(trades),
-                "mean_net": trades.mean() if len(trades) else np.nan}
+    with np.errstate(invalid="ignore", divide="ignore"):     # 0 / 0 for a policy that never trades
+        sharpe = np.sqrt(252) * pnl.mean() / pnl.std(ddof=1)
+        sortino = np.sqrt(252) * pnl.mean() / downside
+    return {"total": pnl.sum(), "sharpe": sharpe, "sortino": sortino,
+            "max_dd": np.max(np.maximum.accumulate(equity) - equity),
+            "trades": len(trades),
+            "mean_net": trades.mean() if len(trades) else np.nan}
 
 
 # ---------------------------------------------------------------- the butterfly book (futures/engine.py)

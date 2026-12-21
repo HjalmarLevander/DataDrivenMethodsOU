@@ -13,7 +13,7 @@ extend:
 	$(PY) scripts/04_extend.py
 
 test:
-	$(PY) -m pytest -q
+	$(PY) -m pytest
 
 START ?= 2018
 END ?= 2025
